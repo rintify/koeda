@@ -4,7 +4,7 @@ import AppKit
 final class EditingHintBar: FloatingPanel {
     init() {
         super.init(spacing: 14, insets: 9)
-        for (key, title) in [("return", "確定"), ("⇧ return", "改行"), ("tab", "子セルへ")] {
+        for (key, title) in [("return", "改行"), ("⌘ return", "確定"), ("tab", "子セルへ")] {
             let text = NSMutableAttributedString(string: key, attributes: [
                 .font: NSFont.systemFont(ofSize: 11, weight: .semibold), .foregroundColor: CanvasOverlay.accent,
             ])

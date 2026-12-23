@@ -129,6 +129,8 @@ final class CanvasHarness {
             with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: ProcessInfo.processInfo.systemUptime,
             windowNumber: window.windowNumber, context: nil, characters: characters,
             charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code)!
+        // 実際のアプリと同じく、⌘ の付いたキーは先に performKeyEquivalent へ流れる。
+        if modifiers.contains(.command), canvas.performKeyEquivalent(with: event) { return }
         window.firstResponder?.keyDown(with: event)
     }
 

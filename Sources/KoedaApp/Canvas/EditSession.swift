@@ -25,6 +25,10 @@ struct EditSession {
         }
     }
 
+    mutating func trimTrailingNewlines() {
+        while text.last?.isNewline == true { text.removeLast() }
+    }
+
     /// 空のまま終えたとき、要素ごと取り除くべきか。
     func shouldDiscard(in map: MindMap) -> Bool {
         let isEmpty = text.allSatisfy(\.isWhitespace)

@@ -26,9 +26,10 @@ cp -R dist/Koeda.app /Applications/
 |---|---|
 | 新しい木を作る | 何もない場所をダブルクリック |
 | 子セルを加える | <kbd>Tab</kbd>、またはセルの右の ＋ |
-| 下にセルを加える | <kbd>Return</kbd> |
+| 下にセルを加える | セルを選んで <kbd>Return</kbd> |
 | 文字を書き換える | 選んでそのまま入力。続きから書くならダブルクリック |
-| 改行する | <kbd>Shift</kbd> + <kbd>Return</kbd> (<kbd>Option</kbd> でも可)。選んだだけの状態でも使える |
+| 改行する | 文字の入力中に <kbd>Return</kbd>。選んだだけの状態からは <kbd>Shift</kbd> + <kbd>Return</kbd> |
+| 入力を終える | <kbd>⌘</kbd> + <kbd>Return</kbd>、<kbd>Esc</kbd>、またはセルの外をクリック |
 | 別の木や枝へ移す | セルの上か、セルの間へドラッグ |
 | 独立した木にする | 何もない場所へドラッグ (<kbd>⌘</kbd> を押すと近くの木や揃う線に吸い付かない) |
 | 順番を変える | ドラッグ、または <kbd>⌘</kbd> + <kbd>↑</kbd> / <kbd>↓</kbd> |

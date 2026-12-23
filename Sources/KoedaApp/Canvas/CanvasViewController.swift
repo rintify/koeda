@@ -231,7 +231,9 @@ final class CanvasViewController: NSViewController, InteractionHost {
 
     /// 編集中なら内容を確定する。空の新しい要素は捨てる。
     func finishEditing() {
-        guard let finished = session else { return }
+        guard var finished = session else { return }
+        // 書き終わりに押した Return で、セルの下に空の行が残らないようにする。開いただけなら何も変えない。
+        if finished.text != store.map.text(of: finished.id) { finished.trimTrailingNewlines() }
         session = nil
         editor.end()
         canvas.overlay.editing = nil

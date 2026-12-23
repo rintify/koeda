@@ -28,9 +28,9 @@ final class CanvasInteractionTests: XCTestCase {
         let harness = try sample()
         harness.controller.selection = ["s"]
         harness.grouped {
-            harness.key(.tab); harness.type("one"); harness.key(.enter)
+            harness.key(.tab); harness.type("one"); harness.key(.enter, modifiers: .command)
             harness.key(.enter); harness.type("two"); harness.key(.tab)
-            harness.type("deep"); harness.key(.enter)
+            harness.type("deep"); harness.key(.enter, modifiers: .command)
         }
         XCTAssertEqual(texts(harness, under: "s"), ["one", "two"])
         XCTAssertEqual(texts(harness, under: harness.map.cells["s"]!.children[1]), ["deep"])
@@ -42,7 +42,7 @@ final class CanvasInteractionTests: XCTestCase {
         harness.controller.selection = ["a"]
         harness.key(.enter)
         XCTAssertNotNil(harness.controller.session)
-        harness.key(.enter)
+        harness.key(.enter, modifiers: .command)
         XCTAssertNil(harness.controller.session)
         XCTAssertEqual(harness.map, before)
         XCTAssertFalse(harness.undoManager.canUndo)
@@ -62,7 +62,7 @@ final class CanvasInteractionTests: XCTestCase {
         let harness = try sample()
         let before = harness.map
         harness.controller.selection = ["a"]
-        harness.grouped { harness.key(.tab); harness.type("new"); harness.key(.enter) }
+        harness.grouped { harness.key(.tab); harness.type("new"); harness.key(.enter, modifiers: .command) }
         XCTAssertEqual(texts(harness, under: "a"), ["new"])
         harness.undoManager.undo()
         XCTAssertEqual(harness.map, before)
@@ -117,26 +117,41 @@ final class CanvasInteractionTests: XCTestCase {
         }
     }
 
-    func testShiftReturnInsertsNewline() throws {
+    func testReturnInsertsNewlineWhileTyping() throws {
         let harness = try sample()
-        for modifier in [NSEvent.ModifierFlags.shift, .option] {
+        for modifier in [NSEvent.ModifierFlags(), .shift, .option] {
             harness.controller.selection = ["a"]
             harness.grouped {
-                harness.type("x"); harness.key(.enter, modifiers: modifier); harness.type("y"); harness.key(.enter)
+                harness.type("x"); harness.key(.enter, modifiers: modifier); harness.type("y"); harness.key(.enter, modifiers: .command)
             }
             XCTAssertEqual(harness.map.text(of: "a"), "x\ny")
         }
         // 選んだだけの状態からでも、元の文字を残して次の行へ進む。
         harness.controller.selection = ["b"]
-        harness.grouped { harness.key(.enter, modifiers: .shift); harness.type("2"); harness.key(.enter) }
+        harness.grouped { harness.key(.enter, modifiers: .shift); harness.type("2"); harness.key(.enter, modifiers: .command) }
         XCTAssertEqual(harness.map.text(of: "b"), "b\n2")
         // ダブルクリックで開いた直後の改行で、元の文字を消さない。
         harness.settle()
         harness.grouped {
             harness.click(harness.center("s"), count: 2)
-            harness.key(.enter, modifiers: .shift); harness.type("2"); harness.key(.enter)
+            harness.key(.enter, modifiers: .shift); harness.type("2"); harness.key(.enter, modifiers: .command)
         }
         XCTAssertEqual(harness.map.text(of: "s"), "s\n2")
+        // 書き終わりの余分な改行は残さない。
+        harness.grouped {
+            harness.controller.beginEditing("s"); harness.key(.enter); harness.key(.enter); harness.key(.escape)
+        }
+        XCTAssertEqual(harness.map.text(of: "s"), "s\n2")
+    }
+
+    func testCommandReturnKeepsTextBeingConverted() throws {
+        let harness = try sample()
+        harness.controller.beginEditing("a")
+        let textView = try XCTUnwrap(harness.canvas.subviews.compactMap { $0 as? NSTextView }.first)
+        textView.setMarkedText("かな", selectedRange: NSRange(location: 2, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
+        harness.grouped { harness.key(.enter, modifiers: .command) }
+        XCTAssertNil(harness.controller.session)
+        XCTAssertEqual(harness.map.text(of: "a"), "aかな")
     }
 
     // MARK: マウス
@@ -286,7 +301,7 @@ final class CanvasInteractionTests: XCTestCase {
         let harness = try sample()
         harness.controller.selection = ["s"]
         for index in 0..<12 {
-            harness.grouped { harness.key(index == 0 ? .tab : .enter); harness.type("\(index)"); harness.key(.enter) }
+            harness.grouped { harness.key(index == 0 ? .tab : .enter); harness.type("\(index)"); harness.key(.enter, modifiers: .command) }
             harness.settle()
             let id = try XCTUnwrap(harness.controller.selection.first)
             let frame = harness.canvas.camera.toView(harness.canvas.scene.frame(of: id)!)
@@ -318,7 +333,7 @@ final class CanvasInteractionTests: XCTestCase {
         try external.addChild(CellContent(text: "AIが追加"), to: "s")
         harness.grouped { harness.store.adoptExternalChange(MindMapPackage(map: external)) }
         XCTAssertNotNil(harness.controller.session)
-        harness.grouped { harness.key(.enter) }
+        harness.grouped { harness.key(.enter, modifiers: .command) }
         XCTAssertEqual(texts(harness, under: "a"), ["書きかけ"])
         XCTAssertEqual(texts(harness, under: "s"), ["AIが追加"])
     }
@@ -359,7 +374,7 @@ final class CanvasInteractionTests: XCTestCase {
         harness.controller.beginEditing("a")
         harness.type("日本語とABCを混ぜて折り返しまで続く長い文字")
         try harness.snapshot()!.write(to: directory.appending(path: "edit.png"))
-        harness.grouped { harness.key(.enter) }
+        harness.grouped { harness.key(.enter, modifiers: .command) }
         harness.settle()
         try harness.snapshot()!.write(to: directory.appending(path: "edited.png"))
 

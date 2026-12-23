@@ -28,6 +28,7 @@ final class InlineEditor: NSObject, NSTextViewDelegate, NSLayoutManagerDelegate 
     override init() {
         super.init()
         textView.delegate = self
+        textView.onFinish = { [weak self] in self?.onEnd?(.finished) }
         textView.layoutManager?.delegate = self
         textView.drawsBackground = false
         textView.isRichText = false
@@ -131,15 +132,8 @@ final class InlineEditor: NSObject, NSTextViewDelegate, NSLayoutManagerDelegate 
 
     func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
         switch selector {
-        case #selector(NSResponder.insertNewline(_:)):
-            // 変換の確定で押した Return はここには来ない。
-            if self.textView.isPressingNewlineModifier {
-                insertNewline()
-            } else {
-                onEnd?(.finished)
-            }
-            return true
-        case #selector(NSResponder.insertLineBreak(_:)), #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)):
+        case #selector(NSResponder.insertNewline(_:)), #selector(NSResponder.insertLineBreak(_:)),
+            #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)):
             insertNewline()
             return true
         case #selector(NSResponder.insertTab(_:)):
@@ -157,15 +151,36 @@ final class InlineEditor: NSObject, NSTextViewDelegate, NSLayoutManagerDelegate 
 /// セルの外側のクリックはキャンバスへ通す。
 private final class EditorTextView: NSTextView {
     var clickableArea = CGRect.zero
-    /// 最後に押したキーに Shift か Option が付いていたか。
-    ///
-    /// 日本語入力は処理を終えてから遅れて `insertNewline` を呼ぶことがあり、その時点の
-    /// `NSApp.currentEvent` は別のイベントになっている。押した時点で覚えておく。
-    private(set) var isPressingNewlineModifier = false
+    var onFinish: (() -> Void)?
 
+    /// 変換中でなければ、Return は日本語入力に渡さず自分で改行する。
+    /// 日本語入力によっては、Shift などの付いた Return を受け取ったまま改行を返さない。
     override func keyDown(with event: NSEvent) {
-        isPressingNewlineModifier = !event.modifierFlags.isDisjoint(with: [.shift, .option])
-        super.keyDown(with: event)
+        if event.isReturn, event.modifierFlags.contains(.command) {
+            finish()
+        } else if event.isReturn, !hasMarkedText() {
+            insertText("\n", replacementRange: selectedRange())
+        } else {
+            super.keyDown(with: event)
+        }
+    }
+
+    /// ⌘Return はメニューの「新しい木」にも割り当ててある。入力中はメニューより先に受け取って確定する。
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        guard event.isReturn, event.modifierFlags.contains(.command), window?.firstResponder === self else {
+            return super.performKeyEquivalent(with: event)
+        }
+        finish()
+        return true
+    }
+
+    /// 変換中の文字は、見えているまま残して終える。
+    private func finish() {
+        if hasMarkedText() {
+            unmarkText()
+            inputContext?.discardMarkedText()
+        }
+        onFinish?()
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
@@ -174,4 +189,13 @@ private final class EditorTextView: NSTextView {
 
     override func scrollWheel(with event: NSEvent) { superview?.scrollWheel(with: event) }
     override func magnify(with event: NSEvent) { superview?.magnify(with: event) }
+}
+
+private extension NSEvent {
+    var isReturn: Bool {
+        switch specialKey {
+        case .carriageReturn, .enter, .newline: true
+        default: false
+        }
+    }
 }
