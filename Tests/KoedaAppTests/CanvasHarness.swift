@@ -124,6 +124,17 @@ final class CanvasHarness {
         for character in text { send(String(character), code: 0) }
     }
 
+    /// 日本語入力が変換中の文字を渡してくるときと同じ呼び方をする。
+    func compose(_ text: String) {
+        guard let client = window.firstResponder as? NSTextInputClient else { return XCTFail("入力欄がない") }
+        let marked = NSAttributedString(string: text, attributes: [
+            .underlineStyle: NSUnderlineStyle.single.rawValue, .markedClauseSegment: 0,
+        ])
+        client.setMarkedText(
+            marked, selectedRange: NSRange(location: marked.length, length: 0),
+            replacementRange: NSRange(location: NSNotFound, length: 0))
+    }
+
     private func send(_ characters: String, code: UInt16, modifiers: NSEvent.ModifierFlags = []) {
         let event = NSEvent.keyEvent(
             with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: ProcessInfo.processInfo.systemUptime,

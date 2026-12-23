@@ -147,8 +147,7 @@ final class CanvasInteractionTests: XCTestCase {
     func testCommandReturnKeepsTextBeingConverted() throws {
         let harness = try sample()
         harness.controller.beginEditing("a")
-        let textView = try XCTUnwrap(harness.canvas.subviews.compactMap { $0 as? NSTextView }.first)
-        textView.setMarkedText("かな", selectedRange: NSRange(location: 2, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
+        harness.compose("かな")
         harness.grouped { harness.key(.enter, modifiers: .command) }
         XCTAssertNil(harness.controller.session)
         XCTAssertEqual(harness.map.text(of: "a"), "aかな")
@@ -354,6 +353,59 @@ final class CanvasInteractionTests: XCTestCase {
         XCTAssertEqual(elements.compactMap { $0.accessibilityIdentifier() }.sorted(), ["a", "b", "n", "r", "s"])
         _ = elements.first { $0.accessibilityIdentifier() == "b" }?.accessibilityPerformPress()
         XCTAssertEqual(harness.controller.selection, ["b"])
+    }
+
+    // MARK: 日本語入力
+
+    /// 変換中も、確定したあとと同じ大きさのセルに文字が収まっていなければならない。
+    func testCellFollowsTextBeingConverted() throws {
+        let snapshots = ProcessInfo.processInfo.environment["KOEDA_SAMPLE_DIR"].map { URL(filePath: $0) }
+        let stages = ["に", "にほんごのへんかん", "日本語の変換をしている途中の長い文字列で折り返しまで続く場合", "短い"]
+        for isNew in [true, false] {
+            let harness = try sample()
+            try harness.grouped { try harness.store.edit("準備") { try $0.updateCell("a") { $0.color = .custom(RGB(0x1E1E1E)) } } }
+            harness.controller.zoom(by: 1.3, around: .zero)
+            harness.controller.selection = ["a"]
+            if isNew { harness.key(.tab) } else { harness.controller.beginEditing("a") }
+            let textView = try XCTUnwrap(harness.canvas.subviews.compactMap { $0 as? NSTextView }.first)
+            let id = try XCTUnwrap(harness.controller.session?.id)
+            let before = harness.map
+            let color = textView.typingAttributes[.foregroundColor] as? NSColor
+            for (index, text) in stages.enumerated() {
+                harness.compose(text)
+                XCTAssertEqual(harness.controller.session?.text, (isNew ? "" : "a") + text)
+                let layoutManager = try XCTUnwrap(textView.layoutManager)
+                layoutManager.ensureLayout(for: textView.textContainer!)
+                let used = layoutManager.usedRect(for: textView.textContainer!)
+                    .offsetBy(dx: textView.frame.minX, dy: textView.frame.minY)
+                let cell = harness.canvas.camera.toView(try XCTUnwrap(harness.canvas.scene.frame(of: id)))
+                XCTAssertTrue(cell.contains(used), "\(text): \(used) が \(cell) からはみ出した")
+                let attributes = textView.textStorage!.attributes(at: textView.textStorage!.length - 1, effectiveRange: nil)
+                XCTAssertEqual(attributes[.foregroundColor] as? NSColor, color)
+                harness.settle()
+                if let snapshots {
+                    try harness.snapshot()!.write(to: snapshots.appending(path: "ime-\(isNew ? "new" : "append")-\(index).png"))
+                }
+            }
+            // 変換中は保存の対象にしない。
+            XCTAssertEqual(harness.map, before)
+            // 途中で拡大しても、変換は続く。
+            harness.controller.zoom(by: 1.2, around: .zero)
+            XCTAssertTrue(textView.hasMarkedText())
+            // 取り消せばセルも縮む。
+            harness.compose("")
+            XCTAssertEqual(harness.controller.session?.text, isNew ? "" : "a")
+        }
+    }
+
+    /// 変換中に外をクリックしても、見えていた文字を失わない。
+    func testClickingOutsideKeepsTextBeingConverted() throws {
+        let harness = try sample()
+        harness.controller.beginEditing("a")
+        harness.compose("かな")
+        harness.grouped { harness.click(CGPoint(x: 900, y: 80)) }
+        XCTAssertNil(harness.controller.session)
+        XCTAssertEqual(harness.map.text(of: "a"), "aかな")
     }
 
     // MARK: 見た目の確認用

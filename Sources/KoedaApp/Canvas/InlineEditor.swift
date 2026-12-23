@@ -28,6 +28,7 @@ final class InlineEditor: NSObject, NSTextViewDelegate, NSLayoutManagerDelegate 
     override init() {
         super.init()
         textView.delegate = self
+        textView.onMarkedTextChange = { [weak self] in self?.markedTextDidChange() }
         textView.onFinish = { [weak self] in self?.onEnd?(.finished) }
         textView.layoutManager?.delegate = self
         textView.drawsBackground = false
@@ -81,6 +82,21 @@ final class InlineEditor: NSObject, NSTextViewDelegate, NSLayoutManagerDelegate 
         let x = placement.style.alignment == .center ? text.midX - width / 2 : text.minX
         textView.frame = CGRect(x: x, y: text.minY, width: width, height: max(text.height, 1))
         textView.clickableArea = camera.toView(placement.elementFrame)
+    }
+
+    /// 変換中の文字を、見えているまま確定する。入力を終える前に呼ぶ。
+    func commitMarkedText() {
+        guard isActive, textView.hasMarkedText() else { return }
+        textView.unmarkText()
+        textView.inputContext?.discardMarkedText()
+        onTextChange?(textView.string)
+    }
+
+    private func markedTextDidChange() {
+        guard isActive else { return }
+        onTextChange?(textView.string)
+        // セルが広がって文字の位置が動く。変換候補の窓も付いてこさせる。
+        textView.inputContext?.invalidateCharacterCoordinates()
     }
 
     func end() {
@@ -152,12 +168,13 @@ final class InlineEditor: NSObject, NSTextViewDelegate, NSLayoutManagerDelegate 
 private final class EditorTextView: NSTextView {
     var clickableArea = CGRect.zero
     var onFinish: (() -> Void)?
+    var onMarkedTextChange: (() -> Void)?
 
     /// 変換中でなければ、Return は日本語入力に渡さず自分で改行する。
     /// 日本語入力によっては、Shift などの付いた Return を受け取ったまま改行を返さない。
     override func keyDown(with event: NSEvent) {
         if event.isReturn, event.modifierFlags.contains(.command) {
-            finish()
+            onFinish?()
         } else if event.isReturn, !hasMarkedText() {
             insertText("\n", replacementRange: selectedRange())
         } else {
@@ -170,17 +187,15 @@ private final class EditorTextView: NSTextView {
         guard event.isReturn, event.modifierFlags.contains(.command), window?.firstResponder === self else {
             return super.performKeyEquivalent(with: event)
         }
-        finish()
+        onFinish?()
         return true
     }
 
-    /// 変換中の文字は、見えているまま残して終える。
-    private func finish() {
-        if hasMarkedText() {
-            unmarkText()
-            inputContext?.discardMarkedText()
-        }
-        onFinish?()
+    /// `NSTextView` は、変換中の文字が変わっても `textDidChange` を呼ばない。
+    /// 知らせないとセルが確定まで元の大きさのままになり、文字が枠からはみ出す。
+    override func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
+        super.setMarkedText(string, selectedRange: selectedRange, replacementRange: replacementRange)
+        onMarkedTextChange?()
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
