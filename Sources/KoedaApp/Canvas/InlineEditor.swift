@@ -4,7 +4,7 @@ import KoedaScene
 /// セルの上に重ねる文字入力欄。表示用の描画と同じフォント・行送りにして、編集の前後で文字が動かないようにする。
 @MainActor
 final class InlineEditor: NSObject, NSTextViewDelegate, NSLayoutManagerDelegate {
-    enum Ending { case finished, addChild }
+    enum Ending { case finished, addChild, addSibling }
 
     /// 入力欄の見た目と場所。座標はキャンバス座標。
     struct Placement {
@@ -29,7 +29,7 @@ final class InlineEditor: NSObject, NSTextViewDelegate, NSLayoutManagerDelegate 
         super.init()
         textView.delegate = self
         textView.onMarkedTextChange = { [weak self] in self?.markedTextDidChange() }
-        textView.onFinish = { [weak self] in self?.onEnd?(.finished) }
+        textView.onCommandReturn = { [weak self] in self?.onEnd?(.addSibling) }
         textView.layoutManager?.delegate = self
         textView.drawsBackground = false
         textView.isRichText = false
@@ -167,14 +167,14 @@ final class InlineEditor: NSObject, NSTextViewDelegate, NSLayoutManagerDelegate 
 /// セルの外側のクリックはキャンバスへ通す。
 private final class EditorTextView: NSTextView {
     var clickableArea = CGRect.zero
-    var onFinish: (() -> Void)?
+    var onCommandReturn: (() -> Void)?
     var onMarkedTextChange: (() -> Void)?
 
     /// 変換中でなければ、Return は日本語入力に渡さず自分で改行する。
     /// 日本語入力によっては、Shift などの付いた Return を受け取ったまま改行を返さない。
     override func keyDown(with event: NSEvent) {
         if event.isReturn, event.modifierFlags.contains(.command) {
-            onFinish?()
+            onCommandReturn?()
         } else if event.isReturn, !hasMarkedText() {
             insertText("\n", replacementRange: selectedRange())
         } else {
@@ -182,12 +182,12 @@ private final class EditorTextView: NSTextView {
         }
     }
 
-    /// ⌘Return はメニューの「新しい木」にも割り当ててある。入力中はメニューより先に受け取って確定する。
+    /// ⌘Return はメニューの「新しい木」にも割り当ててある。入力中はメニューより先に受け取って、下へのセル追加にする。
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         guard event.isReturn, event.modifierFlags.contains(.command), window?.firstResponder === self else {
             return super.performKeyEquivalent(with: event)
         }
-        onFinish?()
+        onCommandReturn?()
         return true
     }
 

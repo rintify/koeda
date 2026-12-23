@@ -269,7 +269,15 @@ final class CanvasViewController: NSViewController, InteractionHost {
             if let fallback { selection = [fallback] }
             return
         }
-        if ending == .addChild, store.map.cells[finished.id] != nil { addChild(to: finished.id) }
+        // セルではない文字には下も子もないので、確定だけする。
+        guard store.map.cells[finished.id] != nil else { return }
+        switch ending {
+        case .finished: break
+        case .addChild: addChild(to: finished.id)
+        case .addSibling:
+            selection = [finished.id]
+            addSiblingCell(nil)
+        }
     }
 
     private func editorPlacement() -> InlineEditor.Placement? {
