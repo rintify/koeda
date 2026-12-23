@@ -51,22 +51,18 @@ final class InlineEditor: NSObject, NSTextViewDelegate, NSLayoutManagerDelegate 
 
     var isActive: Bool { textView.superview != nil }
 
-    /// `replacing` に渡したキー入力は、元の文字をすべて置き換える最初の 1 文字になる。
-    func begin(in view: NSView, text: String, placement: Placement, camera: Camera, replacing event: NSEvent?) {
+    /// `typing` に渡したキー入力は、元の文字の後ろに続けて書く最初の 1 文字になる。
+    func begin(in view: NSView, text: String, placement: Placement, camera: Camera, typing event: NSEvent?) {
         textUndoManager.removeAllActions()
         appliedZoom = 0
         textView.string = text
         view.addSubview(textView)
         update(placement, camera: camera)
         view.window?.makeFirstResponder(textView)
-        if let event {
-            // 変換を始められるよう、文字を直接入れずにキー入力として渡す。
-            textView.selectAll(nil)
-            textView.keyDown(with: event)
-        } else {
-            // 全部を選ぶと、続けて改行しただけで元の文字が消えてしまう。
-            textView.setSelectedRange(NSRange(location: (text as NSString).length, length: 0))
-        }
+        // 全部を選ぶと、打っただけ、改行しただけで元の文字が消えてしまう。
+        textView.setSelectedRange(NSRange(location: (text as NSString).length, length: 0))
+        // 変換を始められるよう、文字を直接入れずにキー入力として渡す。
+        if let event { textView.keyDown(with: event) }
     }
 
     func insertNewline() { textView.insertText("\n", replacementRange: textView.selectedRange()) }
@@ -182,9 +178,9 @@ private final class EditorTextView: NSTextView {
         }
     }
 
-    /// ⌘Return はメニューの「新しい木」にも割り当ててある。入力中はメニューより先に受け取って、下へのセル追加にする。
+    /// ⌘Return はメニューの「下にセル」にも割り当ててある。入力中はメニューより先に受け取って、下へのセル追加にする。
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        guard event.isReturn, event.modifierFlags.contains(.command), window?.firstResponder === self else {
+        guard event.isReturn, event.modifierFlags.contains(.command), !event.modifierFlags.contains(.shift), window?.firstResponder === self else {
             return super.performKeyEquivalent(with: event)
         }
         onCommandReturn?()

@@ -231,8 +231,8 @@ extension CanvasViewController: CanvasInputHandler {
         } else if first.value < 0x20 {
             return false
         } else if selection.count == 1, let id = selection.first {
-            // 選んで打ち始めるだけで書き換えられる。
-            beginEditing(id, replacing: event)
+            // 選んで打ち始めるだけで、続きを書ける。
+            beginEditing(id, typing: event)
         } else if characters.lowercased() == "t" {
             activateTextTool(nil)
         } else {

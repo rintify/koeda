@@ -61,9 +61,9 @@ enum MainMenu {
 
     private static func insert() -> NSMenu {
         NSMenu(title: "挿入", items: [
-            item("新しい木", #selector(CanvasViewController.addRootCell(_:)), "\r", [.command]),
+            item("新しい木", #selector(CanvasViewController.addRootCell(_:)), "\r", [.command, .shift]),
             item("子セル (Tab)", #selector(CanvasViewController.addChildCell(_:))),
-            item("下にセル (Return)", #selector(CanvasViewController.addSiblingCell(_:))),
+            item("下にセル (Return)", #selector(CanvasViewController.addSiblingCell(_:)), "\r"),
             .separator(),
             item("テキスト", #selector(CanvasViewController.activateTextTool(_:)), "t", [.command, .shift]),
             item("画像…", #selector(CanvasViewController.chooseImage(_:)), "k", [.command, .shift]),

@@ -49,15 +49,6 @@ final class CanvasInteractionTests: XCTestCase {
         XCTAssertEqual(harness.controller.selection, ["r"])
     }
 
-    func testTypingOnSelectedCellReplacesItsText() throws {
-        let harness = try sample()
-        harness.controller.selection = ["a"]
-        harness.grouped { harness.type("xyz"); harness.key(.escape) }
-        XCTAssertEqual(harness.map.text(of: "a"), "xyz")
-        harness.undoManager.undo()
-        XCTAssertEqual(harness.map.text(of: "a"), "a")
-    }
-
     func testAddingAndTypingIsOneUndoStep() throws {
         let harness = try sample()
         let before = harness.map
@@ -119,12 +110,14 @@ final class CanvasInteractionTests: XCTestCase {
 
     func testReturnInsertsNewlineWhileTyping() throws {
         let harness = try sample()
+        var expected = "a"
         for modifier in [NSEvent.ModifierFlags(), .shift, .option] {
             harness.controller.selection = ["a"]
             harness.grouped {
                 harness.type("x"); harness.key(.enter, modifiers: modifier); harness.type("y"); harness.key(.escape)
             }
-            XCTAssertEqual(harness.map.text(of: "a"), "x\ny")
+            expected += "x\ny"
+            XCTAssertEqual(harness.map.text(of: "a"), expected)
         }
         // 選んだだけの状態からでも、元の文字を残して次の行へ進む。
         harness.controller.selection = ["b"]
@@ -142,6 +135,24 @@ final class CanvasInteractionTests: XCTestCase {
             harness.controller.beginEditing("s"); harness.key(.enter); harness.key(.enter); harness.key(.escape)
         }
         XCTAssertEqual(harness.map.text(of: "s"), "s\n2")
+    }
+
+    /// 選んでいるだけのときの ⌘Return はメニューが受け取る。
+    func testMenuShortcutsForReturn() throws {
+        let items = MainMenu.make().items.compactMap(\.submenu).flatMap(\.items).filter { $0.keyEquivalent == "\r" }
+        XCTAssertEqual(
+            items.first { $0.keyEquivalentModifierMask == .command }?.action,
+            #selector(CanvasViewController.addSiblingCell(_:)))
+        XCTAssertEqual(
+            items.first { $0.keyEquivalentModifierMask == [.command, .shift] }?.action,
+            #selector(CanvasViewController.addRootCell(_:)))
+    }
+
+    func testTypingOnSelectionAppends() throws {
+        let harness = try sample()
+        harness.controller.selection = ["a"]
+        harness.grouped { harness.type("bc"); harness.key(.escape) }
+        XCTAssertEqual(harness.map.text(of: "a"), "abc")
     }
 
     func testCommandReturnAddsCellBelow() throws {

@@ -203,19 +203,19 @@ final class CanvasViewController: NSViewController, InteractionHost {
 
     // MARK: 文字の編集
 
-    /// 既存の要素を編集する。`replacing` を渡すと、その入力で元の文字を置き換える。
-    func beginEditing(_ id: ElementID, replacing event: NSEvent? = nil) {
+    /// 既存の要素を編集する。`typing` を渡すと、その入力を文字の後ろに続ける。
+    func beginEditing(_ id: ElementID, typing event: NSEvent? = nil) {
         guard let text = store.map.text(of: id) else { return }
-        begin(EditSession(id: id, actionName: "文字の編集", insert: nil, text: text), replacing: event)
+        begin(EditSession(id: id, actionName: "文字の編集", insert: nil, text: text), typing: event)
     }
 
     /// 新しい要素を作りながら編集を始める。`insert` は渡された ID で要素を加える。
     func beginInserting(_ actionName: String, _ insert: @escaping (inout MindMap, ElementID) throws -> Void) {
         let id = ElementID.random()
-        begin(EditSession(id: id, actionName: actionName, insert: { try insert(&$0, id) }, text: ""), replacing: nil)
+        begin(EditSession(id: id, actionName: actionName, insert: { try insert(&$0, id) }, text: ""), typing: nil)
     }
 
-    private func begin(_ newSession: EditSession, replacing event: NSEvent?) {
+    private func begin(_ newSession: EditSession, typing event: NSEvent?) {
         finishEditing()
         guard newSession.applied(to: store.map) != nil else { return NSSound.beep() }
         session = newSession
@@ -225,7 +225,7 @@ final class CanvasViewController: NSViewController, InteractionHost {
         reveal(newSession.id)
         updateAddHandle()
         guard let placement = editorPlacement() else { return }
-        editor.begin(in: canvas, text: newSession.text, placement: placement, camera: canvas.camera, replacing: event)
+        editor.begin(in: canvas, text: newSession.text, placement: placement, camera: canvas.camera, typing: event)
         layoutFloatingViews()
     }
 
