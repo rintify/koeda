@@ -132,6 +132,10 @@ extension MindMap {
         cells[id]?.content.text ?? note(id)?.text
     }
 
+    public var hasUnplacedElements: Bool {
+        trees.contains { $0.origin == nil } || notes.contains { $0.origin == nil }
+    }
+
     /// 位置が未定の木とテキストに、レイアウトが選んだ位置を書き込む。
     public mutating func pinOrigins(_ origin: (ElementID) -> CGPoint?) {
         for index in trees.indices where trees[index].origin == nil {
