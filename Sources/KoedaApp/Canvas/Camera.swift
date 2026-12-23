@@ -37,25 +37,26 @@ struct Camera: Equatable {
         origin = CGPoint(x: fixed.x - anchor.x / zoom, y: fixed.y - anchor.y / zoom)
     }
 
-    /// `rect` 全体が中央に収まるようにする。
-    mutating func fit(_ rect: CGRect, in size: CGSize, padding: CGFloat = 80, maximumZoom: CGFloat = 1) {
-        guard !rect.isNull, size.width > 0, size.height > 0 else { return }
-        let available = CGSize(width: max(size.width - padding * 2, 50), height: max(size.height - padding * 2, 50))
-        let scale = min(available.width / max(rect.width, 1), available.height / max(rect.height, 1), maximumZoom)
+    /// `rect` 全体が `area` (ビュー座標) の中央に収まるようにする。
+    mutating func fit(_ rect: CGRect, in area: CGRect, maximumZoom: CGFloat = 1) {
+        guard !rect.isNull, area.width > 0, area.height > 0 else { return }
+        let scale = min(area.width / max(rect.width, 1), area.height / max(rect.height, 1), maximumZoom)
         zoom = max(scale, Self.zoomRange.lowerBound)
-        origin = CGPoint(x: rect.midX - size.width / zoom / 2, y: rect.midY - size.height / zoom / 2)
+        origin = CGPoint(x: rect.midX - area.midX / zoom, y: rect.midY - area.midY / zoom)
     }
 
-    /// `rect` が見えていなければ、見えるところまで最小限だけ動かす。
-    mutating func reveal(_ rect: CGRect, in size: CGSize, margin: CGFloat = 40) {
-        let target = toView(rect).insetBy(dx: -margin, dy: -margin)
-        func shift(_ low: CGFloat, _ high: CGFloat, _ length: CGFloat) -> CGFloat {
-            if low < 0 { return -low }
-            if high > length { return max(length - high, -low) }
+    /// `rect` が `area` (ビュー座標) に入っていなければ、入るところまで最小限だけ動かす。
+    mutating func reveal(_ rect: CGRect, in area: CGRect) {
+        let target = toView(rect)
+        /// 大きくて入りきらないときは、左上を優先して見せる。
+        func shift(_ low: CGFloat, _ high: CGFloat, into range: ClosedRange<CGFloat>) -> CGFloat {
+            if low < range.lowerBound { return range.lowerBound - low }
+            if high > range.upperBound { return max(range.upperBound - high, range.lowerBound - low) }
             return 0
         }
         pan(by: CGSize(
-            width: shift(target.minX, target.maxX, size.width), height: shift(target.minY, target.maxY, size.height)))
+            width: shift(target.minX, target.maxX, into: area.minX...area.maxX),
+            height: shift(target.minY, target.maxY, into: area.minY...area.maxY)))
     }
 
     func interpolated(to other: Camera, progress: CGFloat) -> Camera {

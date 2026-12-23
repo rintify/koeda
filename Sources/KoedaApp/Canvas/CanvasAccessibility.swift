@@ -43,6 +43,7 @@ final class CanvasAccessibility {
     private func makeElement(_ id: ElementID) -> Element {
         let element = Element()
         element.setAccessibilityRole(.button)
+        element.setAccessibilityEnabled(true)
         element.setAccessibilityRoleDescription(canvas.scene.cell(id) == nil ? "テキスト" : "セル")
         element.setAccessibilityIdentifier(id.rawValue)
         element.setAccessibilityParent(canvas)

@@ -194,6 +194,18 @@ final class CanvasInteractionTests: XCTestCase {
         XCTAssertEqual(harness.canvas.camera.toCanvas(point).y, before.y + 20, accuracy: 0.001)
     }
 
+    func testNewCellsAreNeverHiddenBehindTheToolbar() throws {
+        let harness = try sample()
+        harness.controller.selection = ["s"]
+        for index in 0..<12 {
+            harness.grouped { harness.key(index == 0 ? .tab : .enter); harness.type("\(index)"); harness.key(.enter) }
+            harness.settle()
+            let id = try XCTUnwrap(harness.controller.selection.first)
+            let frame = harness.canvas.camera.toView(harness.canvas.scene.frame(of: id)!)
+            XCTAssertTrue(harness.controller.unobstructedArea.insetBy(dx: -1, dy: -1).contains(frame), "\(index): \(frame)")
+        }
+    }
+
     // MARK: 色と外部からの変更
 
     func testColorChangesCoalesceIntoOneUndo() throws {

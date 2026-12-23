@@ -173,7 +173,7 @@ extension CanvasViewController: CanvasInputHandler {
             let frame = canvas.scene.frame(of: id)
         else { return zoomToFitContent(animated: true) }
         var camera = canvas.camera
-        camera.fit(frame, in: canvas.bounds.size, maximumZoom: 2)
+        camera.fit(frame, in: unobstructedArea, maximumZoom: 2)
         setCamera(camera)
     }
 

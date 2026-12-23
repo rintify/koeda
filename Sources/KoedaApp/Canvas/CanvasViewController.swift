@@ -97,8 +97,16 @@ final class CanvasViewController: NSViewController, InteractionHost {
     func zoomToFitContent(animated: Bool) {
         let scene = builder.build(displayedMap)
         var camera = canvas.camera
-        camera.fit(scene.bounds, in: canvas.bounds.size)
+        camera.fit(scene.bounds, in: unobstructedArea)
         animator.show(scene, camera: camera, animated: animated)
+    }
+
+    /// 下のツールバーと色の一覧に隠れない範囲。
+    var unobstructedArea: CGRect {
+        let (margin, bottom): (CGFloat, CGFloat) = (56, 130)
+        let size = canvas.bounds.size
+        return CGRect(
+            x: margin, y: margin, width: max(size.width - margin * 2, 50), height: max(size.height - margin - bottom, 50))
     }
 
     /// 要素が画面の外なら、見えるところまで動かす。
@@ -106,7 +114,7 @@ final class CanvasViewController: NSViewController, InteractionHost {
         let scene = builder.build(displayedMap)
         guard let frame = scene.frame(of: id) else { return }
         var camera = animator.finalCamera
-        camera.reveal(frame, in: canvas.bounds.size)
+        camera.reveal(frame, in: unobstructedArea)
         animator.show(scene, camera: camera, animated: true)
     }
 
@@ -222,7 +230,7 @@ final class CanvasViewController: NSViewController, InteractionHost {
         refresh(animated: false)
         if let id = session?.id, let frame = canvas.scene.frame(of: id) {
             var camera = canvas.camera
-            camera.reveal(frame, in: canvas.bounds.size)
+            camera.reveal(frame, in: unobstructedArea)
             if camera != canvas.camera { setCamera(camera) }
         }
     }
