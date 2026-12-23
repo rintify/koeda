@@ -7,7 +7,7 @@
 
 ```bash
 swift build                  # ビルド
-swift test                   # テスト
+swift test --parallel        # テスト
 ./scripts/build-app.sh       # dist/Koeda.app を作る
 ```
 

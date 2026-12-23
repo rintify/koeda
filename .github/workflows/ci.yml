@@ -5,12 +5,18 @@ on:
     branches: [main]
   pull_request:
 
+# 版を固定したランナーは提供が終わると動かなくなるため、常に最新の macOS を使う。
 jobs:
   test:
-    runs-on: macos-14
-    timeout-minutes: 20
+    runs-on: macos-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: sudo xcode-select -s /Applications/Xcode_15.4.app
-      - run: swift test
+      - run: swift test --parallel
+
+  app:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
       - run: ./scripts/build-app.sh
