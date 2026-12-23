@@ -14,12 +14,11 @@ enum MainMenu {
     }
 
     private static func application() -> NSMenu {
-        let hideOthers = item("ほかを隠す", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option])
-        return NSMenu(title: "Koeda", items: [
+        NSMenu(title: "Koeda", items: [
             item("Koeda について", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
             .separator(),
             item("Koeda を隠す", #selector(NSApplication.hide(_:)), "h"),
-            hideOthers,
+            item("ほかを隠す", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
             item("すべてを表示", #selector(NSApplication.unhideAllApplications(_:))),
             .separator(),
             item("Koeda を終了", #selector(NSApplication.terminate(_:)), "q"),
@@ -27,14 +26,10 @@ enum MainMenu {
     }
 
     private static func file() -> NSMenu {
-        let recent = NSMenuItem(title: "最近使った項目を開く", action: nil, keyEquivalent: "")
-        recent.submenu = NSMenu(title: "最近使った項目を開く", items: [
-            item("メニューを消去", #selector(NSDocumentController.clearRecentDocuments(_:)))
-        ])
+        // 「最近使った項目を開く」は AppKit が自動で加える。
         return NSMenu(title: "ファイル", items: [
             item("新規", #selector(NSDocumentController.newDocument(_:)), "n"),
             item("開く…", #selector(NSDocumentController.openDocument(_:)), "o"),
-            recent,
             .separator(),
             item("閉じる", #selector(NSWindow.performClose(_:)), "w"),
             item("保存…", #selector(NSDocument.save(_:)), "s"),

@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/rintify/koeda/main/docs/koeda.schema.json",
+  "title": "Koeda document.json",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "const": 1 },
+    "trees": {
+      "description": "キャンバス上の木。各要素がルートセルになる。",
+      "type": "array",
+      "items": {
+        "allOf": [{ "$ref": "#/$defs/cell" }],
+        "properties": {
+          "x": { "type": "number", "description": "ルートの左上。x と y を省くと空いている場所に置かれる。" },
+          "y": { "type": "number" }
+        }
+      }
+    },
+    "notes": {
+      "description": "セルではない自由な文字。",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["text"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "text": { "type": "string" },
+          "x": { "type": "number" },
+          "y": { "type": "number" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "description": "書類の中で一意。省くと自動で付く。既存の要素の ID は変えないこと。"
+    },
+    "color": {
+      "anyOf": [
+        { "enum": ["white", "gray", "red", "orange", "yellow", "green", "teal", "blue", "violet", "pink"] },
+        { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" }
+      ]
+    },
+    "cell": {
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "text": { "type": "string", "description": "改行は \\n。" },
+        "color": { "$ref": "#/$defs/color", "description": "省くと white。" },
+        "image": {
+          "type": "object",
+          "required": ["asset"],
+          "properties": {
+            "asset": { "type": "string", "description": "assets/ の中のファイル名。" },
+            "width": { "type": "number" },
+            "height": { "type": "number" }
+          }
+        },
+        "children": {
+          "type": "array",
+          "description": "上から順に並ぶ。位置は自動で決まる。",
+          "items": { "$ref": "#/$defs/cell" }
+        }
+      }
+    }
+  }
+}
