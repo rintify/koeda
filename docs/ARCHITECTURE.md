@@ -33,6 +33,11 @@ KoedaModel ──┬─▶ KoedaScene ────┐
 **ドラッグの行き先は開始時の図で判定する。** `DropTargetResolver` は途中で並べ替えないので、行き先がちらつきません。
 セルの移動と画像のドロップで共用しています。
 
+**演出は図と分ける。** `EffectTimeline` が図の変化と選択から「矢印の伸び」「浮き上がり」などを作り、`CanvasView` は描くだけです。
+`Scene` は常に最終形なので、書き出しやヒット判定は演出の影響を受けません。時刻は外から渡すので、画面なしで確かめられます。
+
+**操作中の変更は `preview` に置く。** 画像の大きさを変えている間などは `MapStore` に書かず、離したときに 1 回だけ `edit` します。
+
 **外部の変更は Undo できる編集として取り込む。** `PackageWatcher` が検知し、`MapStore.adoptExternalChange` に渡します。
 
 ## Figma へのコピー
@@ -52,6 +57,8 @@ KoedaModel ──┬─▶ KoedaScene ────┐
 | 書き出し形式 | `Scene` を受け取る型を `KoedaScene/Output` に足す |
 | マウス操作 | `MouseInteraction` を実装し、`CanvasViewController+Input` で始める |
 | CLI コマンド | `Command` を実装して `CommandLineTool.commands` に並べる |
+| 動き | `ElementEffect` に値を足し、`EffectTimeline` で時間変化を決める |
+| AI ボタンで開くツール | `AgentHarness` に加える |
 | 色 | `CellColor.Preset` と `Theme.presets` |
 
 ## テスト

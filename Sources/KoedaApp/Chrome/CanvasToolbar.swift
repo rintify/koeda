@@ -1,6 +1,6 @@
 import AppKit
 
-/// 画面下の道具箱。押した結果はレスポンダチェーンで `CanvasViewController` に届く。
+/// 画面下の道具箱。押した結果はレスポンダチェーンで `CanvasViewController` か書類に届く。
 final class CanvasToolbar: FloatingPanel {
     private let textButton = ToolButton(
         symbol: "textformat", help: "テキストを追加 (T)", action: #selector(CanvasViewController.activateTextTool(_:)))
@@ -83,6 +83,20 @@ private final class ToolButton: NSButton {
         super.updateTrackingAreas()
         trackingAreas.forEach(removeTrackingArea)
         addTrackingArea(NSTrackingArea(rect: bounds, options: [.activeInKeyWindow, .mouseEnteredAndExited], owner: self))
+    }
+
+    /// 標準の送り先は最前面のウインドウになる。設定画面などが前にあっても、必ず自分の書類へ届ける。
+    override func sendAction(_ action: Selector?, to target: Any?) -> Bool {
+        guard let action, target == nil else { return super.sendAction(action, to: target) }
+        var responder = nextResponder
+        while let current = responder {
+            if current.responds(to: action) { return super.sendAction(action, to: current) }
+            responder = current.nextResponder
+        }
+        if let document = window?.windowController?.document as? NSDocument, document.responds(to: action) {
+            return super.sendAction(action, to: document)
+        }
+        return super.sendAction(action, to: nil)
     }
 
     override func mouseEntered(with event: NSEvent) { isHovered = true }

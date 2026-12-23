@@ -13,7 +13,7 @@ struct AgentLauncher {
 
     /// AI に渡す説明。
     static func context(file: URL, map: MindMap, selection: Set<ElementID>) -> String {
-        let path = file.path(percentEncoded: false)
+        let path = Self.path(file)
         var text = """
             あなたは、マインドマップアプリ Koeda で開いている書類を編集します。
             書類: \(path)
@@ -38,7 +38,7 @@ struct AgentLauncher {
         #!/bin/zsh
         # Koeda が作った一時ファイル。開いた後は要らないので、すぐ消す。
         rm -f -- "$0"
-        export KOEDA_FILE=\(Self.quoted(file.path(percentEncoded: false)))
+        export KOEDA_FILE=\(Self.quoted(Self.path(file)))
         export KOEDA_CONTEXT=\(Self.quoted(context))
         export KOEDA_TOOLS=\(Self.quoted(tools.path(percentEncoded: false)))
         export KOEDA_COMMAND=\(Self.quoted(command))
@@ -70,6 +70,12 @@ struct AgentLauncher {
             ?? workspace.urlForApplication(withBundleIdentifier: TerminalApp.terminal.rawValue)
         else { throw CocoaError(.fileNoSuchFile) }
         _ = try await workspace.open([url], withApplicationAt: application, configuration: .init())
+    }
+
+    /// パッケージはフォルダなので末尾に `/` が付く。ファイル名として扱いやすいよう取り除く。
+    private static func path(_ file: URL) -> String {
+        let path = file.path(percentEncoded: false)
+        return path.count > 1 && path.hasSuffix("/") ? String(path.dropLast()) : path
     }
 
     /// シェルに 1 つの文字列として渡す。書類名や本文に何が入っていても、命令として解釈させない。
