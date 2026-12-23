@@ -58,6 +58,13 @@ final class LayoutTests: XCTestCase {
         XCTAssertEqual(Typesetter().typeset("", style: theme.cellText, maxWidth: 100).lines.count, 1)
     }
 
+    /// Figma の日本語フォントは全角幅。こちらが狭いと、貼り付けたとき枠からはみ出す。
+    func testJapaneseIsMeasuredFullWidth() {
+        let style = Theme.standard.cellText
+        let block = Typesetter().typeset("折り返しと行間", style: style, maxWidth: 500)
+        XCTAssertEqual(block.lines[0].width, style.size * 7, accuracy: 1)
+    }
+
     func testLargeMapBuildsQuickly() throws {
         let map = try randomMap(cells: 5_000)
         _ = builder.build(map)

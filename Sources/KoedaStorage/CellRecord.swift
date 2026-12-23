@@ -9,6 +9,10 @@ public struct CellRecord: Decodable, Sendable {
         public var asset: String
         public var width: Double?
         public var height: Double?
+
+        public init(asset: String, width: Double? = nil, height: Double? = nil) {
+            (self.asset, self.width, self.height) = (asset, width, height)
+        }
     }
 
     public var id: String?
@@ -19,6 +23,14 @@ public struct CellRecord: Decodable, Sendable {
     public var x: Double?
     public var y: Double?
     public var children: [CellRecord]?
+
+    public init(
+        id: String? = nil, text: String? = nil, color: String? = nil, image: Image? = nil, x: Double? = nil,
+        y: Double? = nil, children: [CellRecord]? = nil
+    ) {
+        (self.id, self.text, self.color, self.image) = (id, text, color, image)
+        (self.x, self.y, self.children) = (x, y, children)
+    }
 
     private enum CodingKeys: String, CodingKey { case id, text, color, image, x, y, children }
 

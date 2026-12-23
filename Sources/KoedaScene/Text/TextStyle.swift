@@ -10,12 +10,19 @@ public struct TextStyle: Hashable, Sendable {
     public var lineHeight: CGFloat
     public var alignment: Alignment
 
-    /// システムフォント。編集欄でも同じものを `scale` 倍して使い、表示とのずれをなくす。
+    /// 編集欄でも同じものを `scale` 倍して使い、表示とのずれをなくす。
+    ///
+    /// 欧文は Figma の Inter に近いシステムフォント。日本語は、既定だと UI 用に詰めた字形になり
+    /// 全角幅で組む Figma に貼ったとき枠からずれるので、全角幅のヒラギノ角ゴを指定する。
     public func font(scale: CGFloat = 1) -> CTFont {
         let base = CTFontCreateUIFontForLanguage(.system, size * scale, nil)!
-        guard weight == .medium else { return base }
-        let traits = [kCTFontTraitsAttribute: [kCTFontWeightTrait: 0.23]] as CFDictionary
-        return CTFontCreateCopyWithAttributes(base, size * scale, nil, CTFontDescriptorCreateWithAttributes(traits))
+        let japanese = [kCTFontNameAttribute: weight == .medium ? "HiraginoSans-W5" : "HiraginoSans-W3"]
+        let attributes: [CFString: Any] = [
+            kCTFontTraitsAttribute: [kCTFontWeightTrait: weight == .medium ? 0.23 : 0],
+            kCTFontCascadeListAttribute: [CTFontDescriptorCreateWithAttributes(japanese as CFDictionary)],
+        ]
+        return CTFontCreateCopyWithAttributes(
+            base, size * scale, nil, CTFontDescriptorCreateWithAttributes(attributes as CFDictionary))
     }
 
     /// 行の高さの中で文字を上下中央に置くための、フォント本来の下端からの余白。

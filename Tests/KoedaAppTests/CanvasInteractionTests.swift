@@ -232,7 +232,7 @@ final class CanvasInteractionTests: XCTestCase {
         harness.release(target)
 
         harness.controller.beginEditing("a")
-        harness.type("typed text")
+        harness.type("日本語とABCを混ぜて折り返しまで続く長い文字")
         try harness.snapshot()!.write(to: directory.appending(path: "edit.png"))
         harness.grouped { harness.key(.enter) }
         harness.settle()

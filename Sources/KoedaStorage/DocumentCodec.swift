@@ -107,6 +107,17 @@ public enum DocumentCodec {
 extension DocumentError {
     /// どこをどう直せばよいか分かる形にする。AI が自分で修正できるようにするため。
     init(_ error: DecodingError) {
+        let (path, reason) = Self.locate(error)
+        self = .invalid(path: path, reason: reason)
+    }
+
+    /// 書類以外の JSON で、同じ形の説明を作る。
+    public static func describe(_ error: DecodingError) -> String {
+        let (path, reason) = locate(error)
+        return path.isEmpty ? reason : "\(path): \(reason)"
+    }
+
+    private static func locate(_ error: DecodingError) -> (path: String, reason: String) {
         func path(_ keys: [CodingKey]) -> String {
             keys.reduce(into: "") { result, key in
                 if let index = key.intValue {
@@ -118,16 +129,16 @@ extension DocumentError {
         }
         switch error {
         case .typeMismatch(let type, let context):
-            self = .invalid(path: path(context.codingPath), reason: "値の型が違います (\(type) が必要です)。")
+            return (path(context.codingPath), "値の型が違います (\(type) が必要です)。")
         case .valueNotFound(_, let context):
-            self = .invalid(path: path(context.codingPath), reason: "値がありません。")
+            return (path(context.codingPath), "値がありません。")
         case .keyNotFound(let key, let context):
-            self = .invalid(path: path(context.codingPath), reason: "\"\(key.stringValue)\" がありません。")
+            return (path(context.codingPath), "\"\(key.stringValue)\" がありません。")
         case .dataCorrupted(let context):
             let detail = (context.underlyingError as NSError?)?.userInfo[NSDebugDescriptionErrorKey] as? String
-            self = .invalid(path: path(context.codingPath), reason: detail ?? context.debugDescription)
+            return (path(context.codingPath), detail ?? context.debugDescription)
         @unknown default:
-            self = .invalid(path: "", reason: error.localizedDescription)
+            return ("", error.localizedDescription)
         }
     }
 }
