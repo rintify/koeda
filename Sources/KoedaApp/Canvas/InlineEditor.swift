@@ -1,0 +1,137 @@
+import AppKit
+import KoedaScene
+
+/// セルの上に重ねる文字入力欄。表示用の描画と同じフォント・行送りにして、編集の前後で文字が動かないようにする。
+@MainActor
+final class InlineEditor: NSObject, NSTextViewDelegate {
+    enum Ending { case finished, addChild }
+
+    /// 入力欄の見た目と場所。座標はキャンバス座標。
+    struct Placement {
+        var textFrame: CGRect
+        var elementFrame: CGRect
+        var maxTextWidth: CGFloat
+        var style: TextStyle
+        var color: NSColor
+    }
+
+    var onTextChange: ((String) -> Void)?
+    var onEnd: ((Ending) -> Void)?
+
+    private let textView = EditorTextView()
+    private let textUndoManager = UndoManager()
+    private var appliedZoom: CGFloat = 0
+
+    override init() {
+        super.init()
+        textView.delegate = self
+        textView.drawsBackground = false
+        textView.isRichText = false
+        textView.allowsUndo = true
+        textView.isVerticallyResizable = true
+        textView.isHorizontallyResizable = false
+        textView.textContainerInset = .zero
+        textView.textContainer?.lineFragmentPadding = 0
+        textView.textContainer?.widthTracksTextView = true
+        textView.insertionPointColor = CanvasOverlay.accent
+        // 書いたとおりに残す。
+        textView.isAutomaticQuoteSubstitutionEnabled = false
+        textView.isAutomaticDashSubstitutionEnabled = false
+        textView.isAutomaticTextReplacementEnabled = false
+        textView.setAccessibilityIdentifier("inline-editor")
+    }
+
+    var isActive: Bool { textView.superview != nil }
+
+    /// `replacing` に渡したキー入力は、元の文字をすべて置き換える最初の 1 文字になる。
+    func begin(in view: NSView, text: String, placement: Placement, camera: Camera, replacing event: NSEvent?) {
+        textUndoManager.removeAllActions()
+        appliedZoom = 0
+        textView.string = text
+        view.addSubview(textView)
+        update(placement, camera: camera)
+        view.window?.makeFirstResponder(textView)
+        textView.selectAll(nil)
+        // 変換を始められるよう、文字を直接入れずにキー入力として渡す。
+        if let event { textView.keyDown(with: event) }
+    }
+
+    func update(_ placement: Placement, camera: Camera) {
+        guard isActive else { return }
+        if appliedZoom != camera.zoom {
+            appliedZoom = camera.zoom
+            applyAttributes(placement, zoom: camera.zoom)
+        }
+        let text = camera.toView(placement.textFrame)
+        let width = placement.maxTextWidth * camera.zoom + 2
+        let x = placement.style.alignment == .center ? text.midX - width / 2 : text.minX
+        textView.frame = CGRect(x: x, y: text.minY, width: width, height: max(text.height, 1))
+        textView.clickableArea = camera.toView(placement.elementFrame)
+    }
+
+    func end() {
+        guard isActive else { return }
+        let window = textView.window
+        let canvas = textView.superview
+        textView.removeFromSuperview()
+        window?.makeFirstResponder(canvas)
+    }
+
+    private func applyAttributes(_ placement: Placement, zoom: CGFloat) {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.alignment = placement.style.alignment == .center ? .center : .left
+        paragraph.minimumLineHeight = placement.style.lineHeight * zoom
+        paragraph.maximumLineHeight = placement.style.lineHeight * zoom
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: placement.style.font(scale: zoom) as NSFont,
+            .foregroundColor: placement.color,
+            .paragraphStyle: paragraph,
+            .baselineOffset: placement.style.bottomInset(scale: zoom),
+        ]
+        textView.typingAttributes = attributes
+        textView.defaultParagraphStyle = paragraph
+        if let storage = textView.textStorage, storage.length > 0 {
+            storage.setAttributes(attributes, range: NSRange(location: 0, length: storage.length))
+        }
+    }
+
+    // MARK: NSTextViewDelegate
+
+    func textDidChange(_ notification: Notification) { onTextChange?(textView.string) }
+
+    func undoManager(for view: NSTextView) -> UndoManager? { textUndoManager }
+
+    func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+        switch selector {
+        case #selector(NSResponder.insertNewline(_:)):
+            // Shift / Option を押していれば改行。変換の確定で押した Return はここには来ない。
+            let modifiers = NSApp.currentEvent?.modifierFlags ?? []
+            if modifiers.contains(.shift) || modifiers.contains(.option) {
+                textView.insertNewlineIgnoringFieldEditor(nil)
+            } else {
+                onEnd?(.finished)
+            }
+            return true
+        case #selector(NSResponder.insertTab(_:)):
+            onEnd?(.addChild)
+            return true
+        case #selector(NSResponder.cancelOperation(_:)), #selector(NSResponder.insertBacktab(_:)):
+            onEnd?(.finished)
+            return true
+        default:
+            return false
+        }
+    }
+}
+
+/// セルの外側のクリックはキャンバスへ通す。
+private final class EditorTextView: NSTextView {
+    var clickableArea = CGRect.zero
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        clickableArea.contains(point) ? super.hitTest(point) ?? self : nil
+    }
+
+    override func scrollWheel(with event: NSEvent) { superview?.scrollWheel(with: event) }
+    override func magnify(with event: NSEvent) { superview?.magnify(with: event) }
+}
