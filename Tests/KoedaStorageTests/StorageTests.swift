@@ -87,6 +87,52 @@ final class StorageTests: XCTestCase {
         XCTAssertEqual(edited.map.cells.values.first?.content.image, asset.reference)
     }
 
+    func testUnchangedImagesAreNotRewrittenOnSave() throws {
+        let asset = try XCTUnwrap(ImageAsset(data: image(.png)))
+        var map = MindMap()
+        try map.addRoot(CellContent(image: asset.reference), at: .zero, id: "r")
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let (first, second) = (directory.appending(path: "1.koeda"), directory.appending(path: "2.koeda"))
+        func fileNumber(_ url: URL) throws -> Int? {
+            let path = url.appending(path: "assets/\(asset.name)").path(percentEncoded: false)
+            return try FileManager.default.attributesOfItem(atPath: path)[.systemFileNumber] as? Int
+        }
+
+        // NSDocument の保存と同じく、前回のファイルを渡して書く。
+        var cache: [String: FileWrapper] = [:]
+        try MindMapPackage(map: map, assets: [asset.name: asset.data]).fileWrapper(reusing: &cache)
+            .write(to: first, options: .withNameUpdating, originalContentsURL: nil)
+        try map.addNote("追加", at: .zero)
+        try MindMapPackage(map: map, assets: [asset.name: asset.data]).fileWrapper(reusing: &cache)
+            .write(to: second, options: .withNameUpdating, originalContentsURL: first)
+
+        XCTAssertEqual(try fileNumber(first), try fileNumber(second))
+        XCTAssertEqual(try MindMapPackage(contentsOf: second).map, map)
+    }
+
+    /// 画像を消して保存し、取り消してまた保存すると、前回のファイルには画像がない。それでも書けること。
+    func testImageMissingFromPreviousSaveIsWrittenAgain() throws {
+        let asset = try XCTUnwrap(ImageAsset(data: image(.png)))
+        var map = MindMap()
+        try map.addRoot(CellContent(image: asset.reference), at: .zero, id: "r")
+        let assets = [asset.name: asset.data]
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        var cache: [String: FileWrapper] = [:]
+        var previous: URL?
+        for (index, version) in [map, MindMap(), map].enumerated() {
+            let url = directory.appending(path: "\(index).koeda")
+            try MindMapPackage(map: version, assets: assets).fileWrapper(reusing: &cache)
+                .write(to: url, options: .withNameUpdating, originalContentsURL: previous)
+            previous = url
+        }
+        XCTAssertEqual(try MindMapPackage(contentsOf: XCTUnwrap(previous)).assets, assets)
+    }
+
     func testSerializedRoundTrip() throws {
         var map = MindMap()
         try map.addNote("a", at: .zero)

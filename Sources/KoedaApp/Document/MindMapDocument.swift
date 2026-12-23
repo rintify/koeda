@@ -8,6 +8,8 @@ final class MindMapDocument: NSDocument {
     private var watcher: PackageWatcher?
     /// 最後に読み書きした `document.json`。自分の保存を外部の変更と取り違えないために持つ。
     private var knownDocument: Data?
+    /// 変わっていない画像を保存のたびに書き直さないために持つ。
+    private var assetFiles: [String: FileWrapper] = [:]
 
     override init() {
         super.init()
@@ -60,7 +62,7 @@ final class MindMapDocument: NSDocument {
     }
 
     override func fileWrapper(ofType typeName: String) throws -> FileWrapper {
-        let wrapper = store.package.fileWrapper()
+        let wrapper = store.package.fileWrapper(reusing: &assetFiles)
         knownDocument = wrapper.fileWrappers?[MindMapPackage.documentName]?.regularFileContents
         return wrapper
     }

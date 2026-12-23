@@ -8,7 +8,10 @@ import XCTest
 final class ClipboardTests: XCTestCase {
     private var pasteboard: NSPasteboard!
 
-    override func setUp() async throws { pasteboard = NSPasteboard.withUniqueName() }
+    override func setUp() async throws {
+        // `withUniqueName()` は、テストを並列のプロセスで動かすと書き込みが拒否されることがある。
+        pasteboard = NSPasteboard(name: .init("koeda.tests.\(UUID().uuidString)"))
+    }
     override func tearDown() async throws { pasteboard.releaseGlobally() }
 
     private func sample() throws -> CanvasHarness {

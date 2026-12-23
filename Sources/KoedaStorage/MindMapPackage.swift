@@ -35,17 +35,35 @@ public struct MindMapPackage: Sendable {
     }
 
     /// マップから参照されている画像だけを含める。
-    public func fileWrapper() -> FileWrapper {
+    ///
+    /// 保存のたびに同じ `cache` を渡すと、変わっていない画像は書き直されず、前回のファイルが使い回される。
+    /// `FileWrapper` は、同じオブジェクトのままなら内容が変わっていないと判断するため。
+    public func fileWrapper(reusing cache: inout [String: FileWrapper]) -> FileWrapper {
         let used = Set(map.cells.values.compactMap { $0.content.image?.asset })
         var files = [
             Self.documentName: FileWrapper(regularFileWithContents: DocumentCodec.encode(map))
         ]
-        let images = assets.filter { used.contains($0.key) }
+        var images: [String: FileWrapper] = [:]
+        for name in used {
+            guard let data = assets[name] else { continue }
+            let file = cache[name] ?? FileWrapper(regularFileWithContents: data)
+            // ファイル名まで一致していないと使い回されない。
+            file.preferredFilename = name
+            file.filename = name
+            cache[name] = file
+            images[name] = file
+        }
         if !images.isEmpty {
-            files[Self.assetsName] = FileWrapper(
-                directoryWithFileWrappers: images.mapValues(FileWrapper.init(regularFileWithContents:)))
+            let directory = FileWrapper(directoryWithFileWrappers: images)
+            directory.filename = Self.assetsName
+            files[Self.assetsName] = directory
         }
         return FileWrapper(directoryWithFileWrappers: files)
+    }
+
+    public func fileWrapper() -> FileWrapper {
+        var cache: [String: FileWrapper] = [:]
+        return fileWrapper(reusing: &cache)
     }
 
     // MARK: ファイル
