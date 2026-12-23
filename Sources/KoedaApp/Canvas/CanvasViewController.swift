@@ -13,6 +13,8 @@ final class CanvasViewController: NSViewController, InteractionHost {
     let store: MapStore
     let canvas: CanvasView
     let editor = InlineEditor()
+    /// テストで利用者のクリップボードを上書きしないよう、差し替えられるようにしている。
+    var pasteboard = NSPasteboard.general
     private(set) var session: EditSession?
 
     var interaction: MouseInteraction?

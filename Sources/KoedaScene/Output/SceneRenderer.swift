@@ -16,9 +16,13 @@ public struct SceneRenderer {
         public var dimmed: Set<ElementID> = []
         /// 指定すると、この要素だけを描く。
         public var only: Set<ElementID>?
+        /// 全体の濃さ。
+        public var opacity: CGFloat = 1
 
-        public init(hiddenText: ElementID? = nil, dimmed: Set<ElementID> = [], only: Set<ElementID>? = nil) {
-            (self.hiddenText, self.dimmed, self.only) = (hiddenText, dimmed, only)
+        public init(
+            hiddenText: ElementID? = nil, dimmed: Set<ElementID> = [], only: Set<ElementID>? = nil, opacity: CGFloat = 1
+        ) {
+            (self.hiddenText, self.dimmed, self.only, self.opacity) = (hiddenText, dimmed, only, opacity)
         }
     }
 
@@ -128,5 +132,5 @@ public struct SceneRenderer {
 
 extension SceneRenderer.Options {
     fileprivate func includes(_ id: ElementID) -> Bool { only?.contains(id) ?? true }
-    fileprivate func alpha(of id: ElementID) -> CGFloat { dimmed.contains(id) ? SceneRenderer.dimmedAlpha : 1 }
+    fileprivate func alpha(of id: ElementID) -> CGFloat { opacity * (dimmed.contains(id) ? SceneRenderer.dimmedAlpha : 1) }
 }

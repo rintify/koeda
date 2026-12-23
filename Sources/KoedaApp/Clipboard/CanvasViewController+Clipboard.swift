@@ -28,12 +28,12 @@ extension CanvasViewController {
 
     @objc func copy(_ sender: Any?) {
         guard !store.map.isEmpty else { return }
-        ClipboardWriter.write(copiedPackage)
+        ClipboardWriter.write(copiedPackage, to: pasteboard)
     }
 
     @objc func copyAsOutline(_ sender: Any?) {
         guard !store.map.isEmpty else { return }
-        ClipboardWriter.write(text: Outline.render(copiedPackage.map))
+        ClipboardWriter.write(text: Outline.render(copiedPackage.map), to: pasteboard)
     }
 
     @objc func cut(_ sender: Any?) {
@@ -43,7 +43,7 @@ extension CanvasViewController {
     }
 
     @objc func paste(_ sender: Any?) {
-        switch ClipboardReader.read(.general) {
+        switch ClipboardReader.read(pasteboard) {
         case .fragment(let package): insert(package, at: defaultPlacement)
         case .images(let images): insert(images, at: defaultPlacement)
         case .text(let text): insert(MindMapPackage(map: Outline.parse(text)), at: defaultPlacement)
@@ -56,13 +56,17 @@ extension CanvasViewController {
         guard !package.map.isEmpty else { return NSSound.beep() }
         store.add(package.assets)
         let scene = SceneBuilder().build(package.map)
+        // 画像や箇条書きには元の位置がないので、必ず指定の点に置く。
+        let keepsNearOriginal = !package.map.hasUnplacedElements
         var fragment = package.map
         fragment.pinOrigins { scene.frame(of: $0)?.origin }
 
         do {
             let added = try store.edit("ペースト") { map -> [ElementID] in
                 guard case .child(let parent, let index) = placement.target else {
-                    return map.insert(fragment, offset: offset(for: scene.bounds, centeredAt: placement.point))
+                    let offset = (keepsNearOriginal ? offsetNearOriginal(for: scene.bounds) : nil)
+                        ?? CGVector(dx: placement.point.x - scene.bounds.midX, dy: placement.point.y - scene.bounds.midY)
+                    return map.insert(fragment, offset: offset)
                 }
                 let cells = try map.insertTrees(of: fragment, under: parent, at: index)
                 let notes = fragment.fragment(of: fragment.notes.map(\.id)) { fragment.note($0)?.origin }
@@ -75,14 +79,11 @@ extension CanvasViewController {
         }
     }
 
-    /// 元の場所が見えていれば少しずらして置き、見えていなければ指定の点を中心に置く。
-    private func offset(for bounds: CGRect, centeredAt point: CGPoint) -> CGVector {
-        let visible = canvas.camera.toCanvas(canvas.bounds)
-        let isOverlapping = !canvas.scene.elements(in: bounds).isEmpty
-        if visible.contains(bounds), isOverlapping {
-            return CGVector(dx: 24, dy: bounds.height + canvas.scene.theme.treeGap)
-        }
-        return CGVector(dx: point.x - bounds.midX, dy: point.y - bounds.midY)
+    /// コピー元が見えているときは、そのすぐ下に置く。見えていなければ `nil`。
+    private func offsetNearOriginal(for bounds: CGRect) -> CGVector? {
+        let isVisible = canvas.camera.toCanvas(canvas.bounds).contains(bounds)
+        guard isVisible, !canvas.scene.elements(in: bounds).isEmpty else { return nil }
+        return CGVector(dx: 0, dy: bounds.height + canvas.scene.theme.treeGap)
     }
 
     /// 画像 1 枚を 1 セルにする。

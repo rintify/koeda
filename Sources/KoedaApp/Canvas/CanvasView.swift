@@ -75,7 +75,7 @@ final class CanvasView: NSView {
             context.translateBy(x: drag.offset.width, y: drag.offset.height)
             renderer.draw(
                 scene, in: context, visible: visible.offsetBy(dx: -drag.offset.width, dy: -drag.offset.height),
-                scale: scale, options: .init(only: drag.elements))
+                scale: scale, options: .init(only: drag.elements, opacity: 0.75))
         }
         context.restoreGState()
 

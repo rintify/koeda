@@ -14,7 +14,7 @@ enum ClipboardWriter {
     static let fragmentType = NSPasteboard.PasteboardType("io.github.rintify.koeda.fragment")
     private static let svgType = NSPasteboard.PasteboardType("public.svg-image")
 
-    static func write(_ package: MindMapPackage, to pasteboard: NSPasteboard = .general) {
+    static func write(_ package: MindMapPackage, to pasteboard: NSPasteboard) {
         let svg = SVGExporter().export(SceneBuilder().build(package.map)) { package.assets[$0] }
         pasteboard.clearContents()
         let item = NSPasteboardItem()
@@ -24,7 +24,7 @@ enum ClipboardWriter {
         pasteboard.writeObjects([item])
     }
 
-    static func write(text: String, to pasteboard: NSPasteboard = .general) {
+    static func write(text: String, to pasteboard: NSPasteboard) {
         pasteboard.clearContents()
         pasteboard.setString(text, forType: .string)
     }
