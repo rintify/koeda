@@ -17,6 +17,8 @@ protocol InteractionHost: AnyObject {
     var canvas: CanvasView { get }
     var store: MapStore { get }
     var selection: Set<ElementID> { get set }
+    /// 確定するまで `store` に書かない、操作中だけの変更。
+    var preview: ((inout MindMap) throws -> Void)? { get set }
     func setCamera(_ camera: Camera)
     /// 図を最新の内容で作り直す。
     func refresh(animated: Bool)

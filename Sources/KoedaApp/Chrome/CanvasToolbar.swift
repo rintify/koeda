@@ -15,24 +15,26 @@ final class CanvasToolbar: FloatingPanel {
 
     init() {
         super.init(spacing: 2, insets: 6)
-        let separator = NSBox()
-        separator.boxType = .separator
+        let separators = [NSBox(), NSBox()]
+        separators.forEach { $0.boxType = .separator }
         let views: [NSView] = [
             ToolButton(
                 symbol: "plus.rectangle", help: "セルを追加 (ダブルクリック)",
                 action: #selector(CanvasViewController.addRootCell(_:))),
             textButton,
             ToolButton(symbol: "photo", help: "画像を追加", action: #selector(CanvasViewController.chooseImage(_:))),
-            separator,
+            separators[0],
             ToolButton(symbol: "minus", help: "縮小 (⌘-)", action: #selector(CanvasViewController.zoomOut(_:))),
             zoomButton,
             ToolButton(symbol: "plus", help: "拡大 (⌘+)", action: #selector(CanvasViewController.zoomIn(_:))),
             ToolButton(
                 symbol: "arrow.up.left.and.arrow.down.right", help: "全体を表示 (⌘1)",
                 action: #selector(CanvasViewController.zoomToFit(_:))),
+            separators[1],
+            ToolButton(symbol: "sparkles", help: "AI で編集 (⇧⌘A)", action: #selector(MindMapDocument.editWithAI(_:))),
         ]
         views.forEach(stack.addArrangedSubview)
-        separator.heightAnchor.constraint(equalToConstant: 20).isActive = true
+        separators.forEach { $0.heightAnchor.constraint(equalToConstant: 20).isActive = true }
         zoomButton.widthAnchor.constraint(equalToConstant: 52).isActive = true
     }
 }

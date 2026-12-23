@@ -38,6 +38,8 @@ final class InlineEditor: NSObject, NSTextViewDelegate, NSLayoutManagerDelegate 
         textView.textContainer?.lineFragmentPadding = 0
         textView.textContainer?.widthTracksTextView = true
         textView.insertionPointColor = CanvasOverlay.accent
+        textView.focusRingType = .none
+        textView.selectedTextAttributes = [.backgroundColor: CanvasOverlay.accent.withAlphaComponent(0.16)]
         // 書いたとおりに残す。
         textView.isAutomaticQuoteSubstitutionEnabled = false
         textView.isAutomaticDashSubstitutionEnabled = false
@@ -55,10 +57,17 @@ final class InlineEditor: NSObject, NSTextViewDelegate, NSLayoutManagerDelegate 
         view.addSubview(textView)
         update(placement, camera: camera)
         view.window?.makeFirstResponder(textView)
-        textView.selectAll(nil)
-        // 変換を始められるよう、文字を直接入れずにキー入力として渡す。
-        if let event { textView.keyDown(with: event) }
+        if let event {
+            // 変換を始められるよう、文字を直接入れずにキー入力として渡す。
+            textView.selectAll(nil)
+            textView.keyDown(with: event)
+        } else {
+            // 全部を選ぶと、続けて改行しただけで元の文字が消えてしまう。
+            textView.setSelectedRange(NSRange(location: (text as NSString).length, length: 0))
+        }
     }
+
+    func insertNewline() { textView.insertText("\n", replacementRange: textView.selectedRange()) }
 
     func update(_ placement: Placement, camera: Camera) {
         guard isActive else { return }
@@ -123,13 +132,15 @@ final class InlineEditor: NSObject, NSTextViewDelegate, NSLayoutManagerDelegate 
     func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
         switch selector {
         case #selector(NSResponder.insertNewline(_:)):
-            // Shift / Option を押していれば改行。変換の確定で押した Return はここには来ない。
-            let modifiers = NSApp.currentEvent?.modifierFlags ?? []
-            if modifiers.contains(.shift) || modifiers.contains(.option) {
-                textView.insertNewlineIgnoringFieldEditor(nil)
+            // 変換の確定で押した Return はここには来ない。
+            if self.textView.isPressingNewlineModifier {
+                insertNewline()
             } else {
                 onEnd?(.finished)
             }
+            return true
+        case #selector(NSResponder.insertLineBreak(_:)), #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)):
+            insertNewline()
             return true
         case #selector(NSResponder.insertTab(_:)):
             onEnd?(.addChild)
@@ -146,6 +157,16 @@ final class InlineEditor: NSObject, NSTextViewDelegate, NSLayoutManagerDelegate 
 /// セルの外側のクリックはキャンバスへ通す。
 private final class EditorTextView: NSTextView {
     var clickableArea = CGRect.zero
+    /// 最後に押したキーに Shift か Option が付いていたか。
+    ///
+    /// 日本語入力は処理を終えてから遅れて `insertNewline` を呼ぶことがあり、その時点の
+    /// `NSApp.currentEvent` は別のイベントになっている。押した時点で覚えておく。
+    private(set) var isPressingNewlineModifier = false
+
+    override func keyDown(with event: NSEvent) {
+        isPressingNewlineModifier = !event.modifierFlags.isDisjoint(with: [.shift, .option])
+        super.keyDown(with: event)
+    }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         clickableArea.contains(point) ? super.hitTest(point) ?? self : nil

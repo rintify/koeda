@@ -8,6 +8,7 @@ import KoedaStorage
 ///     {"op": "add", "parent": "a1b2", "text": "新しいセル", "color": "blue", "children": [{"text": "子"}]}
 ///     {"op": "add", "text": "新しい木", "x": 0, "y": 400}
 ///     {"op": "update", "id": "a1b2", "text": "書き換え", "color": "red"}
+///     {"op": "update", "id": "a1b2", "imageWidth": 320}
 ///     {"op": "move", "id": "a1b2", "parent": "c3d4", "index": 0}
 ///     {"op": "move", "id": "a1b2", "x": 100, "y": 200}
 ///     {"op": "delete", "ids": ["a1b2"]}
@@ -16,7 +17,8 @@ public enum EditCommand: Sendable {
     /// `parent` が `nil` なら新しい木を作る。
     case add(CellRecord, parent: ElementID?, index: Int?)
     /// セルとテキストのどちらにも使える。`nil` の項目は変えない。
-    case update(ElementID, text: String?, color: CellColor?)
+    /// `imageWidth` は画像の表示幅で、0 なら自動の大きさに戻す。
+    case update(ElementID, text: String?, color: CellColor?, imageWidth: CGFloat? = nil)
     case move(ElementID, under: ElementID, index: Int?)
     /// `nil` なら空いている場所に置く。
     case moveToCanvas(ElementID, origin: CGPoint?)
@@ -59,12 +61,16 @@ extension MindMap {
             // 読み込みと違い、明示した ID の重複は書き手の誤りなので知らせる。
             if let id = record.id.map({ ElementID($0) }), contains(id) { throw MindMapError.duplicateID(id) }
             return try record.insert(into: &self, under: parent, at: index, imageSize: imageSize)
-        case .update(let id, let text, let color):
+        case .update(let id, let text, let color, let imageWidth):
             guard contains(id) else { throw MindMapError.notFound(id) }
             if let text { try setText(text, of: id) }
             if let color {
                 guard cells[id] != nil else { throw EditCommandError("テキスト「\(id)」に色は付けられません。") }
                 try updateCell(id) { $0.color = color }
+            }
+            if let imageWidth {
+                guard cells[id]?.content.image != nil else { throw EditCommandError("「\(id)」に画像はありません。") }
+                try setImageWidth(imageWidth > 0 ? imageWidth : nil, of: id)
             }
         case .move(let id, let parent, let index):
             try move([id], under: parent, at: index)
@@ -87,7 +93,7 @@ extension MindMap {
 // MARK: - JSON
 
 extension EditCommand: Decodable {
-    private enum CodingKeys: String, CodingKey, CaseIterable { case op, id, ids, parent, index, text, color, x, y }
+    private enum CodingKeys: String, CodingKey, CaseIterable { case op, id, ids, parent, index, text, color, imageWidth, x, y }
 
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -111,7 +117,9 @@ extension EditCommand: Decodable {
                 guard let color = CellColor(string: name) else { throw EditCommandError("色「\(name)」は使えません。") }
                 return color
             }
-            self = .update(try requiredID(), text: try values.decodeIfPresent(String.self, forKey: .text), color: color)
+            self = .update(
+                try requiredID(), text: try values.decodeIfPresent(String.self, forKey: .text), color: color,
+                imageWidth: try values.decodeIfPresent(Double.self, forKey: .imageWidth).map { CGFloat($0) })
         case "move":
             if let parent = try id(.parent) {
                 self = .move(try requiredID(), under: parent, index: index)

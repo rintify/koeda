@@ -35,6 +35,8 @@ extension CanvasViewController: NSMenuItemValidation {
                 item.state = colors == [name] ? .on : .off
             }
             return !selectedCells.isEmpty
+        case #selector(enlargeImage), #selector(shrinkImage), #selector(resetImageSize(_:)):
+            return !selectedImages.isEmpty
         default:
             return true
         }
@@ -156,6 +158,28 @@ extension CanvasViewController: NSMenuItemValidation {
         try? store.edit("並べ替え") { try $0.move([anchorCell], under: parent, at: index + step) }
     }
 
+    // MARK: 画像の大きさ
+
+    private var selectedImages: [ElementID] { selection.filter { store.map.cells[$0]?.content.image != nil } }
+
+    @objc func enlargeImage(_ sender: Any?) { scaleImages(by: 1.25) }
+    @objc func shrinkImage(_ sender: Any?) { scaleImages(by: 0.8) }
+    @objc func resetImageSize(_ sender: Any?) { resetImageSize(of: selectedImages) }
+
+    func resetImageSize(of ids: [ElementID]) {
+        try? store.edit("画像の大きさ") { map in try ids.forEach { try map.setImageWidth(nil, of: $0) } }
+    }
+
+    private func scaleImages(by factor: CGFloat) {
+        let range = canvas.scene.theme.imageWidthRange
+        try? store.edit("画像の大きさ") { map in
+            for id in selectedImages {
+                guard let width = canvas.scene.cell(id)?.image?.frame.width else { continue }
+                try map.setImageWidth(min(max((width * factor).rounded(), range.lowerBound), range.upperBound), of: id)
+            }
+        }
+    }
+
     // MARK: 色
 
     func setColor(_ color: CellColor, coalescing: Bool = false) {
@@ -192,11 +216,16 @@ extension CanvasViewController: NSMenuItemValidation {
 
     @objc func zoomIn(_ sender: Any?) { zoomAroundCenter(by: 1.25) }
     @objc func zoomOut(_ sender: Any?) { zoomAroundCenter(by: 0.8) }
-    @objc func zoomToActualSize(_ sender: Any?) { zoomAroundCenter(by: 1 / canvas.camera.zoom) }
+    @objc func zoomToActualSize(_ sender: Any?) { zoomAroundCenter { _ in 1 } }
     @objc func zoomToFit(_ sender: Any?) { zoomToFitContent(animated: true) }
 
     private func zoomAroundCenter(by factor: CGFloat) {
-        zoom(by: factor, around: CGPoint(x: canvas.bounds.midX, y: canvas.bounds.midY))
+        zoomAroundCenter { $0 * factor }
+    }
+
+    private func zoomAroundCenter(_ zoom: (CGFloat) -> CGFloat) {
+        let center = CGPoint(x: canvas.bounds.midX, y: canvas.bounds.midY)
+        moveCamera { $0.zoom(to: zoom($0.zoom), around: center) }
     }
 
     func contextMenu(at point: CGPoint) -> NSMenu? {
@@ -212,6 +241,9 @@ extension CanvasViewController: NSMenuItemValidation {
         menu.addItem(withTitle: "ペースト", action: #selector(paste(_:)), keyEquivalent: "")
         menu.addItem(.separator())
         menu.addItem(withTitle: "文字を編集", action: #selector(editSelection), keyEquivalent: "")
+        if !selectedImages.isEmpty {
+            menu.addItem(withTitle: "画像の大きさを元に戻す", action: #selector(resetImageSize(_:)), keyEquivalent: "")
+        }
         menu.addItem(withTitle: "複製", action: #selector(duplicateSelection), keyEquivalent: "")
         menu.addItem(withTitle: "削除", action: #selector(delete(_:)), keyEquivalent: "")
         return menu

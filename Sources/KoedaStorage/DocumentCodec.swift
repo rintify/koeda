@@ -88,10 +88,11 @@ public enum DocumentCodec {
         members += position(origin)
         if cell.content.color != .default { members.append(("color", .string(cell.content.color.string))) }
         if let image = cell.content.image {
+            let displayWidth = image.displayWidth.map { [("displayWidth", JSONValue.number($0))] } ?? []
             members.append(("image", .object([
                 ("asset", .string(image.asset)),
                 ("width", .number(image.size.width)), ("height", .number(image.size.height)),
-            ])))
+            ] + displayWidth)))
         }
         if !cell.children.isEmpty {
             members.append(("children", .array(cell.children.map { value(of: $0, in: map) })))

@@ -34,7 +34,7 @@ public final class SceneBuilder {
 
     private func makeCell(_ cell: Cell) -> Scene.CellItem {
         let content = cell.content
-        let imageSize = content.image.map { fit($0.size) }
+        let imageSize = content.image.map(displaySize)
         let hasText = !content.text.isEmpty || content.image == nil
         let text = hasText
             ? typesetter.typeset(content.text, style: theme.cellText, maxWidth: theme.cellMaxTextWidth) : nil
@@ -70,6 +70,13 @@ public final class SceneBuilder {
         let text = typesetter.typeset(note.text, style: theme.noteText, maxWidth: theme.noteMaxWidth)
         let size = CGSize(width: max(text.size.width, theme.noteText.size), height: text.size.height)
         return Scene.NoteItem(id: note.id, frame: CGRect(origin: .zero, size: size), color: theme.noteColor, text: text)
+    }
+
+    private func displaySize(_ image: ImageReference) -> CGSize {
+        guard let width = image.displayWidth, image.size.width > 0, image.size.height > 0 else { return fit(image.size) }
+        let range = theme.imageWidthRange
+        let clamped = min(max(width, range.lowerBound), range.upperBound)
+        return CGSize(width: clamped, height: max(clamped * image.size.height / image.size.width, 1))
     }
 
     private func fit(_ size: CGSize) -> CGSize {

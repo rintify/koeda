@@ -70,10 +70,17 @@ private final class Swatch: NSButton {
             drawHueWheel(in: circle.bounds)
         }
         if isCurrent {
-            let ring = NSBezierPath(ovalIn: bounds.insetBy(dx: 1, dy: 1))
+            let check = NSBezierPath()
+            let center = CGPoint(x: bounds.midX, y: bounds.midY)
+            let down: CGFloat = isFlipped ? 1 : -1
+            check.move(to: CGPoint(x: center.x - 3.5, y: center.y))
+            check.line(to: CGPoint(x: center.x - 1, y: center.y + 2.5 * down))
+            check.line(to: CGPoint(x: center.x + 3.5, y: center.y - 2.5 * down))
+            check.lineWidth = 2
+            check.lineCapStyle = .round
+            check.lineJoinStyle = .round
             CanvasOverlay.accent.setStroke()
-            ring.lineWidth = 2
-            ring.stroke()
+            check.stroke()
         }
     }
 

@@ -1,5 +1,6 @@
 import XCTest
 import KoedaModel
+import KoedaScene
 import KoedaStorage
 @testable import KoedaAutomation
 
@@ -71,5 +72,19 @@ final class EditCommandTests: XCTestCase {
         struct Failure: Error {}
         XCTAssertThrowsError(try file.update { package in package.map = MindMap(); throw Failure() })
         XCTAssertEqual(try file.read().map, map)
+    }
+
+    func testImageWidthRoundTripsAndResets() throws {
+        var map = MindMap()
+        let image = ImageReference(asset: "x.png", size: CGSize(width: 400, height: 200))
+        try map.addRoot(CellContent(image: image), at: .zero, id: "p")
+        try map.addRoot(CellContent(text: "文字だけ"), at: .zero, id: "t")
+        try map.apply(EditCommand.decodeList(Data(#"{"op": "update", "id": "p", "imageWidth": 320}"#.utf8)))
+        XCTAssertEqual(map.cells["p"]?.content.image?.displayWidth, 320)
+        XCTAssertEqual(try DocumentCodec.decode(DocumentCodec.encode(map)), map)
+        XCTAssertEqual(SceneBuilder().build(map).cell("p")?.image?.frame.size, CGSize(width: 320, height: 160))
+        try map.apply([.update("p", text: nil, color: nil, imageWidth: 0)])
+        XCTAssertNil(map.cells["p"]?.content.image?.displayWidth)
+        XCTAssertThrowsError(try map.apply([.update("t", text: nil, color: nil, imageWidth: 100)]))
     }
 }

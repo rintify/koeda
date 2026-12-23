@@ -9,6 +9,7 @@ final class MoveInteraction: MouseInteraction {
     let autoscrolls = true
 
     private static let threshold: CGFloat = 4
+    private static let snapDistance: CGFloat = 6
 
     private unowned let host: InteractionHost
     private let start: CGPoint
@@ -18,6 +19,9 @@ final class MoveInteraction: MouseInteraction {
     private let notes: [ElementID]
     private let elements: Set<ElementID>
     private let resolver: DropTargetResolver
+    private let snapResolver: SnapResolver
+    /// 揃える基準にする範囲。枝全体ではなく、つかんだ要素だけで決める。
+    private let anchor: CGRect
     private let onClick: () -> Void
     private var offset = CGSize.zero
     private var target = DropTarget.canvas
@@ -34,6 +38,8 @@ final class MoveInteraction: MouseInteraction {
         notes = map.notes.map(\.id).filter(host.selection.contains)
         elements = Set(cells.flatMap(map.subtree)).union(notes)
         resolver = DropTargetResolver(scene: host.canvas.scene, dragging: elements)
+        snapResolver = SnapResolver(scene: host.canvas.scene, excluding: elements)
+        anchor = (cells + notes).compactMap(host.canvas.scene.frame).reduce(CGRect.null) { $0.union($1) }
     }
 
     func dragged(to point: CGPoint, modifiers: NSEvent.ModifierFlags) {
@@ -44,11 +50,25 @@ final class MoveInteraction: MouseInteraction {
         }
         let current = host.canvas.camera.toCanvas(point)
         offset = CGSize(width: current.x - start.x, height: current.y - start.y)
-        // ⌘ を押している間は、近くの木に吸い付かせず自由に置ける。
+        // ⌘ を押している間は、近くの木にも揃う線にも吸い付かせず、自由に置ける。
         target = cells.isEmpty || modifiers.contains(.command) ? .canvas : resolver.target(at: current)
 
+        let guides = target == .canvas && !modifiers.contains(.command) ? snap() : []
+        if !guides.isEmpty, guides != host.canvas.overlay.guides { Haptics.align() }
+        host.canvas.overlay.guides = guides
         host.canvas.overlay.drag = .init(elements: elements, offset: offset)
         host.canvas.overlay.dropHint = dropHint
+    }
+
+    /// ほかの要素と揃う位置へ `offset` を寄せる。
+    private func snap() -> [SnapGuide] {
+        let camera = host.canvas.camera
+        let result = snapResolver.snap(
+            anchor.offsetBy(dx: offset.width, dy: offset.height), tolerance: Self.snapDistance / camera.zoom,
+            visible: camera.toCanvas(host.canvas.bounds))
+        offset.width += result.offset.width
+        offset.height += result.offset.height
+        return result.guides
     }
 
     private var dropHint: CanvasOverlay.DropHint? {
@@ -88,5 +108,6 @@ final class MoveInteraction: MouseInteraction {
     func cancelled() {
         host.canvas.overlay.drag = nil
         host.canvas.overlay.dropHint = nil
+        host.canvas.overlay.guides = []
     }
 }

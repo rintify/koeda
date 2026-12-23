@@ -48,7 +48,16 @@ final class CanvasHarness {
     }
 
     /// 動きが終わるまで待つ。
-    func settle() { RunLoop.main.run(until: Date().addingTimeInterval(0.3)) }
+    func settle() { play(0.45) }
+
+    /// 画面に出していないウインドウには更新の合図が来ないので、自分でコマを進める。
+    func play(_ duration: TimeInterval) {
+        let end = Date().addingTimeInterval(duration)
+        while Date() < end {
+            RunLoop.main.run(until: min(end, Date().addingTimeInterval(1 / 60)))
+            controller.animator.tick()
+        }
+    }
 
     // MARK: 入力
 
@@ -107,15 +116,17 @@ final class CanvasHarness {
         }
     }
 
-    func key(_ key: Key) { send(key.rawValue, code: key.code) }
+    func key(_ key: Key, modifiers: NSEvent.ModifierFlags = []) {
+        send(key.rawValue, code: key.code, modifiers: modifiers)
+    }
 
     func type(_ text: String) {
         for character in text { send(String(character), code: 0) }
     }
 
-    private func send(_ characters: String, code: UInt16) {
+    private func send(_ characters: String, code: UInt16, modifiers: NSEvent.ModifierFlags = []) {
         let event = NSEvent.keyEvent(
-            with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+            with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: ProcessInfo.processInfo.systemUptime,
             windowNumber: window.windowNumber, context: nil, characters: characters,
             charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code)!
         window.firstResponder?.keyDown(with: event)

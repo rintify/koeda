@@ -30,7 +30,14 @@ final class CanvasView: NSView {
 
     var scene: Scene { didSet { needsDisplay = true } }
     var camera = Camera() { didSet { if camera != oldValue { needsDisplay = true } } }
-    var overlay = CanvasOverlay() { didSet { needsDisplay = true } }
+    var overlay = CanvasOverlay() {
+        didSet {
+            needsDisplay = true
+            onOverlayChange?()
+        }
+    }
+    var effects = CanvasEffects() { didSet { needsDisplay = true } }
+    var onOverlayChange: (() -> Void)?
     var cursor = NSCursor.arrow { didSet { if cursor != oldValue { cursor.set() } } }
     var emptyMessage = ""
 
@@ -44,6 +51,7 @@ final class CanvasView: NSView {
         layerContentsRedrawPolicy = .onSetNeedsDisplay
         layer?.isOpaque = true
         clipsToBounds = true
+        focusRingType = .none
     }
 
     @available(*, unavailable)
@@ -68,18 +76,25 @@ final class CanvasView: NSView {
         context.saveGState()
         context.scaleBy(x: camera.zoom, y: camera.zoom)
         context.translateBy(x: -camera.origin.x, y: -camera.origin.y)
+        for ghost in effects.ghosts {
+            renderer.draw(
+                ghost.scene, in: context, visible: visible, scale: scale,
+                options: .init(only: Set(ghost.effects.keys), effects: ghost.effects, includesOuterConnectors: true))
+        }
+        // 浮いて見えるのは手元の方だけ。元の場所に残る影は浮かせない。
+        let resting = dragged.isEmpty ? effects.elements : effects.elements.filter { !dragged.contains($0.key) }
         renderer.draw(
             scene, in: context, visible: visible, scale: scale,
-            options: .init(hiddenText: overlay.editing, dimmed: dragged))
+            options: .init(hiddenText: overlay.editing, dimmed: dragged, effects: resting))
         if let drag = overlay.drag {
             context.translateBy(x: drag.offset.width, y: drag.offset.height)
             renderer.draw(
                 scene, in: context, visible: visible.offsetBy(dx: -drag.offset.width, dy: -drag.offset.height),
-                scale: scale, options: .init(only: drag.elements, opacity: 0.75))
+                scale: scale, options: .init(only: drag.elements, opacity: 0.9, effects: effects.elements))
         }
         context.restoreGState()
 
-        overlay.draw(in: context, scene: scene, camera: camera)
+        overlay.draw(in: context, scene: scene, camera: camera, effects: effects)
         if scene.cells.isEmpty && scene.notes.isEmpty { drawEmptyMessage() }
     }
 

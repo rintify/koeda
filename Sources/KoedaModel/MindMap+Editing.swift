@@ -48,6 +48,11 @@ extension MindMap {
         change(&cells[id]!.content)
     }
 
+    /// 画像の表示幅を変える。`nil` なら自動の大きさに戻す。画像のないセルには何もしない。
+    public mutating func setImageWidth(_ width: CGFloat?, of id: ElementID) throws {
+        try updateCell(id) { $0.image?.displayWidth = width }
+    }
+
     /// セルを部分木ごと別の親へ移す。`index` は、移すセルを取り除いた後の兄弟の中での位置。
     public mutating func move(_ ids: [ElementID], under parent: ElementID, at index: Int? = nil) throws {
         try requireCell(parent)

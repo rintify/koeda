@@ -4,6 +4,29 @@ import AppKit
 class FloatingPanel: NSView {
     let stack = NSStackView()
 
+    /// 出し入れを動きで見せる。
+    var isShown = true {
+        didSet {
+            guard isShown != oldValue else { return }
+            let appearing = isShown
+            if appearing { isHidden = false }
+            let isInstant = window == nil || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = isInstant ? 0 : appearing ? 0.16 : 0.1
+                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                animator().alphaValue = appearing ? 1 : 0
+            } completionHandler: { [weak self] in
+                // 消えている途中でまた出すことになったら、隠さない。
+                MainActor.assumeIsolated {
+                    if let self, !self.isShown { self.isHidden = true }
+                }
+            }
+        }
+    }
+
+    // 消えていく途中の板で、クリックを受け取らない。
+    override func hitTest(_ point: NSPoint) -> NSView? { isShown ? super.hitTest(point) : nil }
+
     init(spacing: CGFloat, insets: CGFloat) {
         super.init(frame: .zero)
         wantsLayer = true

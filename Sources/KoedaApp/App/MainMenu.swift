@@ -17,6 +17,8 @@ enum MainMenu {
         NSMenu(title: "Koeda", items: [
             item("Koeda について", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
             .separator(),
+            item("設定…", #selector(AppDelegate.showSettings(_:)), ","),
+            .separator(),
             item("Koeda を隠す", #selector(NSApplication.hide(_:)), "h"),
             item("ほかを隠す", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
             item("すべてを表示", #selector(NSApplication.unhideAllApplications(_:))),
@@ -30,6 +32,8 @@ enum MainMenu {
         return NSMenu(title: "ファイル", items: [
             item("新規", #selector(NSDocumentController.newDocument(_:)), "n"),
             item("開く…", #selector(NSDocumentController.openDocument(_:)), "o"),
+            .separator(),
+            item("AI で編集", #selector(MindMapDocument.editWithAI(_:)), "a", [.command, .shift]),
             .separator(),
             item("閉じる", #selector(NSWindow.performClose(_:)), "w"),
             item("保存…", #selector(NSDocument.save(_:)), "s"),
@@ -80,6 +84,10 @@ enum MainMenu {
         return NSMenu(title: "セル", items: [
             item("文字を編集", #selector(CanvasViewController.editSelection(_:))),
             color,
+            .separator(),
+            item("画像を大きく", #selector(CanvasViewController.enlargeImage(_:)), "+", [.command, .option]),
+            item("画像を小さく", #selector(CanvasViewController.shrinkImage(_:)), "-", [.command, .option]),
+            item("画像の大きさを元に戻す", #selector(CanvasViewController.resetImageSize(_:)), "0", [.command, .option]),
             .separator(),
             item("上へ移動", #selector(CanvasViewController.moveSelectionUp(_:)), upArrow),
             item("下へ移動", #selector(CanvasViewController.moveSelectionDown(_:)), downArrow),

@@ -16,6 +16,7 @@ final class CanvasViewController: NSViewController, InteractionHost {
     /// テストで利用者のクリップボードを上書きしないよう、差し替えられるようにしている。
     var pasteboard = NSPasteboard.general
     private(set) var session: EditSession?
+    var preview: ((inout MindMap) throws -> Void)?
 
     var interaction: MouseInteraction?
     var autoscrollTimer: Timer?
@@ -26,10 +27,11 @@ final class CanvasViewController: NSViewController, InteractionHost {
     }
 
     private let builder = SceneBuilder()
-    private var animator: CanvasAnimator!
+    private(set) var animator: CanvasAnimator!
     private var accessibility: CanvasAccessibility!
     private let toolbar = CanvasToolbar()
     private let colorBar = ColorBar()
+    private let editingHint = EditingHintBar()
     private var hasFramedContent = false
 
     init(store: MapStore) {
@@ -42,6 +44,7 @@ final class CanvasViewController: NSViewController, InteractionHost {
         accessibility = CanvasAccessibility(canvas: canvas) { [weak self] in self?.selection = [$0] }
         canvas.accessibleElements = { [weak self] in self?.accessibility.children() ?? [] }
         canvas.input = self
+        canvas.onOverlayChange = { [weak self] in self?.animator.overlayDidChange() }
         canvas.emptyMessage = "ダブルクリックでセルを追加"
         canvas.registerForDraggedTypes(ClipboardReader.draggedTypes)
         store.onChange = { [weak self] in self?.storeDidChange() }
@@ -56,13 +59,16 @@ final class CanvasViewController: NSViewController, InteractionHost {
     override func loadView() {
         view = canvas
         canvas.addSubview(colorBar)
+        canvas.addSubview(editingHint)
         canvas.addSubview(toolbar)
-        for panel in [colorBar, toolbar] { panel.translatesAutoresizingMaskIntoConstraints = false }
+        for panel in [colorBar, editingHint, toolbar] { panel.translatesAutoresizingMaskIntoConstraints = false }
         NSLayoutConstraint.activate([
             toolbar.centerXAnchor.constraint(equalTo: canvas.centerXAnchor),
             toolbar.bottomAnchor.constraint(equalTo: canvas.bottomAnchor, constant: -20),
             colorBar.centerXAnchor.constraint(equalTo: canvas.centerXAnchor),
             colorBar.bottomAnchor.constraint(equalTo: toolbar.topAnchor, constant: -8),
+            editingHint.centerXAnchor.constraint(equalTo: canvas.centerXAnchor),
+            editingHint.bottomAnchor.constraint(equalTo: toolbar.topAnchor, constant: -8),
         ])
         colorBar.onPick = { [weak self] in self?.setColor($0) }
         colorBar.onCustom = { [weak self] in self?.showColorPanel(nil) }
@@ -86,13 +92,25 @@ final class CanvasViewController: NSViewController, InteractionHost {
     // MARK: 表示
 
     /// 編集中の下書きも含めた、画面に出すべき内容。
-    var displayedMap: MindMap { session?.applied(to: store.map) ?? store.map }
+    var displayedMap: MindMap {
+        var map = session?.applied(to: store.map) ?? store.map
+        // 途中で外部から変更されて当てはまらなくなったら、何もしない。
+        try? preview?(&map)
+        return map
+    }
 
     func refresh(animated: Bool) {
         animator.show(builder.build(displayedMap), animated: animated)
     }
 
     func setCamera(_ camera: Camera) { animator.setCamera(camera) }
+
+    /// ボタンやメニューからの拡大・移動。続けて押しても、行き先から計算するのでずれない。
+    func moveCamera(_ change: (inout Camera) -> Void) {
+        var camera = animator.finalCamera
+        change(&camera)
+        animator.show(builder.build(displayedMap), camera: camera, animated: true)
+    }
 
     func zoomToFitContent(animated: Bool) {
         let scene = builder.build(displayedMap)
@@ -164,19 +182,23 @@ final class CanvasViewController: NSViewController, InteractionHost {
         if let placement = editorPlacement() { editor.update(placement, camera: canvas.camera) }
 
         let colors = Set(selection.compactMap { store.map.cells[$0]?.content.color })
-        colorBar.isHidden = colors.isEmpty || session != nil
+        colorBar.isShown = !colors.isEmpty && session == nil
+        editingHint.isShown = session != nil
         colorBar.current = colors.count == 1 ? colors.first : nil
     }
 
-    /// ＋ボタンは、指しているセル、なければ 1 つだけ選んだセルに出す。
+    /// ＋ボタンとつまみは、指しているセル、なければ 1 つだけ選んだセルに出す。
     func updateAddHandle() {
         guard interaction == nil, session == nil, tool == .select else {
-            canvas.overlay.addHandle = nil
+            if canvas.overlay.addHandle != nil { canvas.overlay.addHandle = nil }
+            if canvas.overlay.resizeHandles != nil { canvas.overlay.resizeHandles = nil }
             return
         }
         let hovered = canvas.overlay.hovered.flatMap { store.map.cells[$0]?.id }
         let selected = selection.count == 1 ? selection.first.flatMap { store.map.cells[$0]?.id } : nil
-        canvas.overlay.addHandle = hovered ?? selected
+        let target = hovered ?? selected
+        canvas.overlay.addHandle = target
+        canvas.overlay.resizeHandles = target.flatMap { store.map.cells[$0]?.content.image == nil ? nil : $0 }
     }
 
     // MARK: 文字の編集

@@ -9,9 +9,10 @@ public struct CellRecord: Decodable, Sendable {
         public var asset: String
         public var width: Double?
         public var height: Double?
+        public var displayWidth: Double?
 
-        public init(asset: String, width: Double? = nil, height: Double? = nil) {
-            (self.asset, self.width, self.height) = (asset, width, height)
+        public init(asset: String, width: Double? = nil, height: Double? = nil, displayWidth: Double? = nil) {
+            (self.asset, self.width, self.height, self.displayWidth) = (asset, width, height, displayWidth)
         }
     }
 
@@ -59,7 +60,9 @@ public struct CellRecord: Decodable, Sendable {
         let content = CellContent(
             text: text ?? "",
             image: image.map { image in
-                ImageReference(asset: image.asset, size: image.size ?? imageSize(image.asset) ?? Self.unknownImageSize)
+                ImageReference(
+                    asset: image.asset, size: image.size ?? imageSize(image.asset) ?? Self.unknownImageSize,
+                    displayWidth: image.displayWidth.flatMap { $0 > 0 ? CGFloat($0) : nil })
             },
             color: color.flatMap(CellColor.init(string:)) ?? .default)
 

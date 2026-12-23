@@ -10,9 +10,18 @@ public struct Theme: Sendable {
     public var cellMaxTextWidth: CGFloat = 260
     public var cellCornerRadius: CGFloat = 8
     public var cellStrokeWidth: CGFloat = 1.5
-    /// 画像はこの枠に収まるよう縮める。拡大はしない。
+    /// 大きさを決めていない画像は、この枠に収まるよう縮める。拡大はしない。
     public var imageMaxSize = CGSize(width: 240, height: 240)
     public var imagePadding: CGFloat = 8
+    /// 利用者が決められる画像の幅。
+    public var imageWidthRange: ClosedRange<CGFloat> = 32...1600
+
+    // 選択。枠を足さず、セル自身を浮かせて示す。
+    public var liftStrokeWidth: CGFloat = 1
+    public var liftShadowRadius: CGFloat = 12
+    public var liftShadowOffset: CGFloat = 5
+    public var liftShadowAlpha: CGFloat = 0.42
+    public var noteLiftPadding = CGSize(width: 10, height: 5)
 
     // 矢印
     public var connectorColor = RGB(0x1E1E1E)
@@ -39,6 +48,14 @@ public struct CellStyle: Equatable, Sendable {
     public var fill: RGB
     public var stroke: RGB
     public var text: RGB
+}
+
+extension CellStyle {
+    public func mixed(with other: CellStyle, _ amount: CGFloat) -> CellStyle {
+        CellStyle(
+            fill: fill.mixed(with: other.fill, amount), stroke: stroke.mixed(with: other.stroke, amount),
+            text: text.mixed(with: other.text, amount))
+    }
 }
 
 extension Theme {
@@ -71,6 +88,13 @@ extension Theme {
 extension RGB {
     public var cgColor: CGColor {
         CGColor(srgbRed: CGFloat(red) / 255, green: CGFloat(green) / 255, blue: CGFloat(blue) / 255, alpha: 1)
+    }
+
+    func mixed(with other: RGB, _ amount: CGFloat) -> RGB {
+        func mix(_ a: UInt8, _ b: UInt8) -> UInt8 {
+            UInt8(min(max(CGFloat(a) + (CGFloat(b) - CGFloat(a)) * amount, 0), 255))
+        }
+        return RGB(red: mix(red, other.red), green: mix(green, other.green), blue: mix(blue, other.blue))
     }
 
     func darkened(by amount: Double) -> RGB {

@@ -24,6 +24,16 @@ extension CanvasViewController: CanvasInputHandler {
             return
         }
 
+        if let id = canvas.overlay.resizeHandles, isOnResizeHandle(point) {
+            if event.clickCount == 2 {
+                resetImageSize(of: [id])
+            } else if let resizing = ResizeImageInteraction(host: self, id: id, start: point) {
+                selection = [id]
+                begin(resizing)
+            }
+            return
+        }
+
         let isExtending = event.modifierFlags.contains(.shift)
         guard let id = canvas.scene.element(at: position) else {
             if event.clickCount == 2 {
@@ -67,7 +77,8 @@ extension CanvasViewController: CanvasInputHandler {
         guard interaction == nil else { return }
         let onHandle = isOnAddHandle(point)
         if canvas.overlay.isAddHandleHovered != onHandle { canvas.overlay.isAddHandleHovered = onHandle }
-        if !onHandle {
+        let onResize = isOnResizeHandle(point)
+        if !onHandle && !onResize {
             // セルから＋ボタンへ移る途中で消えないよう、その間はそのままにする。
             let hovered = canvas.scene.element(at: canvas.camera.toCanvas(point))
             if hovered != canvas.overlay.hovered, hovered != nil || !isNearAddHandle(point) {
@@ -80,7 +91,7 @@ extension CanvasViewController: CanvasInputHandler {
         } else if tool == .text {
             canvas.cursor = .crosshair
         } else {
-            canvas.cursor = onHandle ? .pointingHand : .arrow
+            canvas.cursor = onHandle ? .pointingHand : onResize ? .resizeLeftRight : .arrow
         }
     }
 
@@ -114,6 +125,12 @@ extension CanvasViewController: CanvasInputHandler {
 
     private func isOnAddHandle(_ point: CGPoint) -> Bool {
         addHandleFrame?.insetBy(dx: -3, dy: -3).contains(point) ?? false
+    }
+
+    private func isOnResizeHandle(_ point: CGPoint) -> Bool {
+        guard let id = canvas.overlay.resizeHandles, let frame = canvas.scene.cell(id)?.frame else { return false }
+        return CanvasOverlay.resizeHandleFrames(for: frame, camera: canvas.camera)
+            .contains { $0.insetBy(dx: -4, dy: -4).contains(point) }
     }
 
     private func isNearAddHandle(_ point: CGPoint) -> Bool {
@@ -172,9 +189,7 @@ extension CanvasViewController: CanvasInputHandler {
         guard let id = canvas.scene.element(at: canvas.camera.toCanvas(point)), canvas.camera.zoom < 1.5,
             let frame = canvas.scene.frame(of: id)
         else { return zoomToFitContent(animated: true) }
-        var camera = canvas.camera
-        camera.fit(frame, in: unobstructedArea, maximumZoom: 2)
-        setCamera(camera)
+        moveCamera { $0.fit(frame, in: unobstructedArea, maximumZoom: 2) }
     }
 
     // MARK: キーボード
@@ -185,7 +200,8 @@ extension CanvasViewController: CanvasInputHandler {
 
         switch event.specialKey {
         case .tab: addChildCell(nil)
-        case .carriageReturn, .enter, .newline: addSiblingCell(nil)
+        case .carriageReturn, .enter, .newline:
+            if modifiers.isDisjoint(with: [.shift, .option]) { addSiblingCell(nil) } else { editOnNewLine() }
         case .delete, .deleteForward, .backspace: delete(nil)
         case .leftArrow: navigate(.left)
         case .rightArrow: navigate(.right)
@@ -196,6 +212,13 @@ extension CanvasViewController: CanvasInputHandler {
         case nil: return keyDownCharacter(event)
         }
         return true
+    }
+
+    /// 選んだだけの状態で改行を求められたら、続きの行から書き始める。
+    private func editOnNewLine() {
+        guard selection.count == 1, let id = selection.first else { return }
+        beginEditing(id)
+        editor.insertNewline()
     }
 
     private func keyDownCharacter(_ event: NSEvent) -> Bool {

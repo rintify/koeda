@@ -37,6 +37,63 @@ public struct ConnectorRoute {
         return path
     }
 
+    /// 始点から `progress` (0...1) まで伸びた途中の矢印。矢じりは先端に付いて、進む向きを向く。
+    public func path(progress: CGFloat) -> CGPath {
+        guard progress < 1 else { return path() }
+        let path = CGMutablePath()
+        guard progress > 0 else { return path }
+
+        let outline = flattened()
+        let lengths = zip(outline, outline.dropFirst()).map { hypot($1.x - $0.x, $1.y - $0.y) }
+        var remaining = lengths.reduce(0, +) * progress
+        let total = remaining
+        var tip = outline[0]
+        var direction = CGVector(dx: 1, dy: 0)
+        path.move(to: tip)
+        for (index, length) in lengths.enumerated() where length > 0 {
+            let (from, to) = (outline[index], outline[index + 1])
+            let ratio = min(remaining / length, 1)
+            direction = CGVector(dx: (to.x - from.x) / length, dy: (to.y - from.y) / length)
+            tip = CGPoint(x: from.x + (to.x - from.x) * ratio, y: from.y + (to.y - from.y) * ratio)
+            path.addLine(to: tip)
+            remaining -= length
+            if remaining <= 0 { break }
+        }
+        // 伸び始めに矢じりだけが飛び出さないよう、長さに合わせて育てる。
+        let size = min(arrowSize, total)
+        func barb(_ side: CGFloat) -> CGPoint {
+            CGPoint(
+                x: tip.x - (direction.dx + direction.dy * side) * size,
+                y: tip.y - (direction.dy - direction.dx * side) * size)
+        }
+        path.move(to: barb(1))
+        path.addLine(to: tip)
+        path.addLine(to: barb(-1))
+        return path
+    }
+
+    /// 角の丸みを短い線に分けた通り道。
+    private func flattened() -> [CGPoint] {
+        guard points.count == 4 else { return points }
+        var result = [points[0]]
+        for index in 1...2 {
+            let (previous, corner, next) = (points[index - 1], points[index], points[index + 1])
+            func unit(_ a: CGPoint, _ b: CGPoint) -> CGVector {
+                let length = max(hypot(b.x - a.x, b.y - a.y), 0.001)
+                return CGVector(dx: (b.x - a.x) / length, dy: (b.y - a.y) / length)
+            }
+            let (incoming, outgoing) = (unit(previous, corner), unit(corner, next))
+            for step in 0...6 {
+                let angle = CGFloat(step) / 6 * .pi / 2
+                let (along, across) = (radius * (sin(angle) - 1), radius * (1 - cos(angle)))
+                result.append(CGPoint(
+                    x: corner.x + incoming.dx * along + outgoing.dx * across,
+                    y: corner.y + incoming.dy * along + outgoing.dy * across))
+            }
+        }
+        return result + [points[3]]
+    }
+
     /// 描き直しが必要な範囲。
     public var bounds: CGRect {
         let (start, end) = (points[0], points[points.count - 1])

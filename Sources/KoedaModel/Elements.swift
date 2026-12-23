@@ -5,10 +5,13 @@ public struct ImageReference: Equatable, Sendable {
     public var asset: String
     /// 元画像の大きさ。ファイルを開かずにレイアウトするために持つ。
     public var size: CGSize
+    /// 表示する幅。`nil` なら自動で決める。縦横比を崩せないよう、高さは持たない。
+    public var displayWidth: CGFloat?
 
-    public init(asset: String, size: CGSize) {
+    public init(asset: String, size: CGSize, displayWidth: CGFloat? = nil) {
         self.asset = asset
         self.size = size
+        self.displayWidth = displayWidth
     }
 }
 

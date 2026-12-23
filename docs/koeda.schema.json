@@ -55,7 +55,8 @@
           "properties": {
             "asset": { "type": "string", "description": "assets/ の中のファイル名。" },
             "width": { "type": "number" },
-            "height": { "type": "number" }
+            "height": { "type": "number" },
+            "displayWidth": { "type": "number", "exclusiveMinimum": 0, "description": "表示する幅。高さは縦横比から決まる。省くと自動。width と height は元画像の大きさなので変えないこと。" }
           }
         },
         "children": {

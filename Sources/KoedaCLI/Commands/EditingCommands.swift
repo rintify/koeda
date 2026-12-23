@@ -71,16 +71,19 @@ enum NoteCommand: Command {
 
 enum SetCommand: Command {
     static let name = "set"
-    static let usage = "<file> <ID>... [--text T] [--color C]"
-    static let summary = "文字や色を変える"
-    static let options: Set<String> = ["text", "color"]
+    static let usage = "<file> <ID>... [--text T] [--color C] [--image-width N]"
+    static let summary = "文字・色・画像の表示幅を変える。--image-width 0 なら自動の大きさに戻す"
+    static let options: Set<String> = ["text", "color", "image-width"]
 
     static func run(_ arguments: Arguments) throws {
         let color = try arguments.color("color")
-        guard arguments["text"] != nil || color != nil else {
-            throw UsageError(message: "--text か --color を指定してください。")
+        let imageWidth = try arguments.integer("image-width").map { CGFloat($0) }
+        guard arguments["text"] != nil || color != nil || imageWidth != nil else {
+            throw UsageError(message: "--text、--color、--image-width のどれかを指定してください。")
         }
-        try apply(try arguments.ids.map { .update($0, text: arguments["text"], color: color) }, to: arguments)
+        try apply(
+            try arguments.ids.map { .update($0, text: arguments["text"], color: color, imageWidth: imageWidth) },
+            to: arguments)
     }
 }
 
