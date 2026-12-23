@@ -25,6 +25,7 @@ final class CanvasViewController: NSViewController, InteractionHost {
 
     private let builder = SceneBuilder()
     private var animator: CanvasAnimator!
+    private var accessibility: CanvasAccessibility!
     private let toolbar = CanvasToolbar()
     private let colorBar = ColorBar()
     private var hasFramedContent = false
@@ -36,6 +37,8 @@ final class CanvasViewController: NSViewController, InteractionHost {
         super.init(nibName: nil, bundle: nil)
 
         animator = CanvasAnimator(canvas: canvas) { [weak self] in self?.layoutFloatingViews() }
+        accessibility = CanvasAccessibility(canvas: canvas) { [weak self] in self?.selection = [$0] }
+        canvas.accessibleElements = { [weak self] in self?.accessibility.children() ?? [] }
         canvas.input = self
         canvas.emptyMessage = "ダブルクリックでセルを追加"
         canvas.registerForDraggedTypes(ClipboardReader.draggedTypes)

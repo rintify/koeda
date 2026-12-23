@@ -144,6 +144,18 @@ final class CanvasView: NSView {
 
     override func keyUp(with event: NSEvent) { input?.handleKeyUp(event) }
 
+    // MARK: アクセシビリティ
+
+    /// 図の中の要素。キャンバスは 1 枚の絵なので、別に用意する必要がある。
+    var accessibleElements: (() -> [Any])?
+
+    override func isAccessibilityElement() -> Bool { true }
+    override func accessibilityRole() -> NSAccessibility.Role? { .layoutArea }
+    override func accessibilityLabel() -> String? { "キャンバス" }
+    override func accessibilityChildren() -> [Any]? {
+        (accessibleElements?() ?? []) + subviews.filter { !$0.isHidden }
+    }
+
     // MARK: ドロップ
 
     private func point(_ info: NSDraggingInfo) -> CGPoint { convert(info.draggingLocation, from: nil) }

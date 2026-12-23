@@ -25,5 +25,6 @@ let package = Package(
         .testTarget(name: "KoedaSceneTests", dependencies: ["KoedaScene"]),
         .testTarget(name: "KoedaStorageTests", dependencies: ["KoedaStorage"]),
         .testTarget(name: "KoedaAutomationTests", dependencies: ["KoedaAutomation"]),
+        .testTarget(name: "KoedaAppTests", dependencies: ["KoedaApp"]),
     ]
 )
