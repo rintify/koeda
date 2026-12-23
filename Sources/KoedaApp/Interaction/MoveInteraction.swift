@@ -54,7 +54,6 @@ final class MoveInteraction: MouseInteraction {
         target = cells.isEmpty || modifiers.contains(.command) ? .canvas : resolver.target(at: current)
 
         let guides = target == .canvas && !modifiers.contains(.command) ? snap() : []
-        if !guides.isEmpty, guides != host.canvas.overlay.guides { Haptics.align() }
         host.canvas.overlay.guides = guides
         host.canvas.overlay.drag = .init(elements: elements, offset: offset)
         host.canvas.overlay.dropHint = dropHint

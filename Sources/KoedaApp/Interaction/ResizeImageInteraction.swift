@@ -15,7 +15,6 @@ final class ResizeImageInteraction: MouseInteraction {
     /// 吸い付く幅と、その幅の画像。元画像の大きさにも吸い付く。
     private let candidates: [CGFloat: Set<ElementID>]
     private var width: CGFloat?
-    private var wasSnapped = false
 
     /// 画像のないセルでは `nil`。
     init?(host: InteractionHost, id: ElementID, start: CGPoint) {
@@ -45,8 +44,6 @@ final class ResizeImageInteraction: MouseInteraction {
             matches = candidates[nearest]
         }
         if matches == nil { width = width.rounded() }
-        if matches != nil, !wasSnapped { Haptics.align() }
-        wasSnapped = matches != nil
 
         self.width = width
         host.preview = { [id] in try $0.setImageWidth(width, of: id) }
@@ -66,12 +63,5 @@ final class ResizeImageInteraction: MouseInteraction {
         host.preview = nil
         host.canvas.overlay.resize = nil
         host.refresh(animated: false)
-    }
-}
-
-/// トラックパッドに返す手応え。
-enum Haptics {
-    static func align() {
-        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .drawCompleted)
     }
 }
