@@ -2,7 +2,7 @@ import AppKit
 import KoedaModel
 import KoedaScene
 
-/// 選んだセルの上に出る色の一覧。
+/// セルを選んでいる間だけ出る色の一覧。セルが密に並ぶので、隣を隠さないようツールバーの上に固定する。
 final class ColorBar: FloatingPanel {
     var onPick: ((CellColor) -> Void)?
     var onCustom: (() -> Void)?
@@ -31,16 +31,6 @@ final class ColorBar: FloatingPanel {
         customSwatch.toolTip = "ほかの色…"
         customSwatch.setAccessibilityLabel("ほかの色")
         (swatches + [customSwatch]).forEach(stack.addArrangedSubview)
-    }
-
-    /// `rect` の上に置く。上に余裕がなければ下に置き、画面からはみ出さないようにする。
-    func place(above rect: CGRect, in bounds: CGRect) {
-        let size = stack.fittingSize
-        let gap: CGFloat = 14
-        let above = rect.minY - gap - size.height
-        let y = above >= 8 ? above : min(rect.maxY + gap, bounds.height - size.height - 8)
-        let x = min(max(rect.midX - size.width / 2, 8), max(bounds.width - size.width - 8, 8))
-        frame = CGRect(origin: CGPoint(x: x.rounded(), y: y.rounded()), size: size)
     }
 }
 

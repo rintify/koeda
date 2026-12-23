@@ -57,10 +57,12 @@ final class CanvasViewController: NSViewController, InteractionHost {
         view = canvas
         canvas.addSubview(colorBar)
         canvas.addSubview(toolbar)
-        toolbar.translatesAutoresizingMaskIntoConstraints = false
+        for panel in [colorBar, toolbar] { panel.translatesAutoresizingMaskIntoConstraints = false }
         NSLayoutConstraint.activate([
             toolbar.centerXAnchor.constraint(equalTo: canvas.centerXAnchor),
             toolbar.bottomAnchor.constraint(equalTo: canvas.bottomAnchor, constant: -20),
+            colorBar.centerXAnchor.constraint(equalTo: canvas.centerXAnchor),
+            colorBar.bottomAnchor.constraint(equalTo: toolbar.topAnchor, constant: -8),
         ])
         colorBar.onPick = { [weak self] in self?.setColor($0) }
         colorBar.onCustom = { [weak self] in self?.showColorPanel(nil) }
@@ -148,20 +150,14 @@ final class CanvasViewController: NSViewController, InteractionHost {
         canvas.cursor = tool == .text ? .crosshair : .arrow
     }
 
-    /// 選択や表示位置に合わせて、色パネル・入力欄・倍率表示を置き直す。
+    /// 選択や表示位置に合わせて、色の一覧・入力欄・倍率表示を更新する。
     func layoutFloatingViews() {
         toolbar.zoom = canvas.camera.zoom
         if let placement = editorPlacement() { editor.update(placement, camera: canvas.camera) }
 
-        let colors = selection.compactMap { store.map.cells[$0]?.content.color }
-        let frames = selection.compactMap { canvas.scene.cell($0)?.frame }
-        guard !colors.isEmpty, !frames.isEmpty, session == nil, interaction == nil else {
-            colorBar.isHidden = true
-            return
-        }
-        colorBar.isHidden = false
-        colorBar.current = Set(colors).count == 1 ? colors[0] : nil
-        colorBar.place(above: canvas.camera.toView(frames.reduce(CGRect.null) { $0.union($1) }), in: canvas.bounds)
+        let colors = Set(selection.compactMap { store.map.cells[$0]?.content.color })
+        colorBar.isHidden = colors.isEmpty || session != nil
+        colorBar.current = colors.count == 1 ? colors.first : nil
     }
 
     /// ＋ボタンは、指しているセル、なければ 1 つだけ選んだセルに出す。

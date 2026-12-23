@@ -53,8 +53,7 @@ public final class Typesetter {
             .flatMap { breakLines($0, font: font, maxWidth: maxWidth) }
         let size = CGSize(
             width: ceil(lines.map(\.width).max() ?? 0), height: CGFloat(lines.count) * style.lineHeight)
-        let ascent = CTFontGetAscent(font)
-        return TextBlock(lines: lines, style: style, size: size, baseline: style.bottomInset() + ascent)
+        return TextBlock(lines: lines, style: style, size: size, baseline: style.baseline())
     }
 
     private func breakLines(_ paragraph: String, font: CTFont, maxWidth: CGFloat) -> [TextBlock.Line] {

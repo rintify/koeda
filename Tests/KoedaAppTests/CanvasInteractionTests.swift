@@ -89,6 +89,31 @@ final class CanvasInteractionTests: XCTestCase {
         XCTAssertEqual(harness.controller.selection, ["b"])
     }
 
+    /// 編集欄と表示で折り返しや行送りが違うと、確定した瞬間に文字が動いて見える。
+    func testEditorLaysOutLinesLikeTheCanvas() throws {
+        let harness = try sample()
+        harness.controller.zoom(by: 1.3, around: .zero)
+        for text in ["日本語とABCを混ぜて折り返しまで続く長い文字。🌱も入る", "a", String(repeating: "word ", count: 30)] {
+            try harness.grouped { try harness.store.edit("準備") { try $0.setText(text, of: "a") } }
+            harness.controller.beginEditing("a")
+            let textView = try XCTUnwrap(harness.canvas.subviews.compactMap { $0 as? NSTextView }.first)
+            let layoutManager = try XCTUnwrap(textView.layoutManager)
+            layoutManager.ensureLayout(for: textView.textContainer!)
+            var lines: [String] = []
+            layoutManager.enumerateLineFragments(forGlyphRange: layoutManager.glyphRange(for: textView.textContainer!)) {
+                _, _, _, glyphs, _ in
+                let range = layoutManager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+                lines.append((textView.string as NSString).substring(with: range))
+            }
+            let item = try XCTUnwrap(harness.canvas.scene.cell("a"))
+            XCTAssertEqual(lines, item.text?.lines.map(\.text))
+            XCTAssertEqual(
+                layoutManager.usedRect(for: textView.textContainer!).height,
+                item.textFrame.height * harness.canvas.camera.zoom, accuracy: 0.5)
+            harness.controller.finishEditing()
+        }
+    }
+
     // MARK: マウス
 
     func testDragOntoAnotherTreeMovesSubtree() throws {

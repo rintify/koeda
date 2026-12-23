@@ -25,9 +25,9 @@ public struct TextStyle: Hashable, Sendable {
             base, size * scale, nil, CTFontDescriptorCreateWithAttributes(attributes as CFDictionary))
     }
 
-    /// 行の高さの中で文字を上下中央に置くための、フォント本来の下端からの余白。
-    public func bottomInset(scale: CGFloat = 1) -> CGFloat {
+    /// 行の上端からベースラインまで。行の高さの中で文字が上下中央に来る。
+    public func baseline(scale: CGFloat = 1) -> CGFloat {
         let font = font(scale: scale)
-        return (lineHeight * scale - CTFontGetAscent(font) - CTFontGetDescent(font)) / 2
+        return (lineHeight * scale + CTFontGetAscent(font) - CTFontGetDescent(font)) / 2
     }
 }

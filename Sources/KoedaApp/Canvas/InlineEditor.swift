@@ -3,7 +3,7 @@ import KoedaScene
 
 /// セルの上に重ねる文字入力欄。表示用の描画と同じフォント・行送りにして、編集の前後で文字が動かないようにする。
 @MainActor
-final class InlineEditor: NSObject, NSTextViewDelegate {
+final class InlineEditor: NSObject, NSTextViewDelegate, NSLayoutManagerDelegate {
     enum Ending { case finished, addChild }
 
     /// 入力欄の見た目と場所。座標はキャンバス座標。
@@ -18,13 +18,17 @@ final class InlineEditor: NSObject, NSTextViewDelegate {
     var onTextChange: ((String) -> Void)?
     var onEnd: ((Ending) -> Void)?
 
-    private let textView = EditorTextView()
+    /// 行の位置を決められる TextKit 1 を使う。
+    private let textView = EditorTextView(usingTextLayoutManager: false)
     private let textUndoManager = UndoManager()
     private var appliedZoom: CGFloat = 0
+    private var lineHeight: CGFloat = 0
+    private var baseline: CGFloat = 0
 
     override init() {
         super.init()
         textView.delegate = self
+        textView.layoutManager?.delegate = self
         textView.drawsBackground = false
         textView.isRichText = false
         textView.allowsUndo = true
@@ -86,13 +90,28 @@ final class InlineEditor: NSObject, NSTextViewDelegate {
             .font: placement.style.font(scale: zoom) as NSFont,
             .foregroundColor: placement.color,
             .paragraphStyle: paragraph,
-            .baselineOffset: placement.style.bottomInset(scale: zoom),
         ]
+        lineHeight = placement.style.lineHeight * zoom
+        baseline = placement.style.baseline(scale: zoom)
         textView.typingAttributes = attributes
         textView.defaultParagraphStyle = paragraph
         if let storage = textView.textStorage, storage.length > 0 {
             storage.setAttributes(attributes, range: NSRange(location: 0, length: storage.length))
         }
+    }
+
+    // MARK: NSLayoutManagerDelegate
+
+    /// TextKit は字形によって行の高さや文字の上下位置を変える。表示側の `TextBlock` と同じ値に固定する。
+    func layoutManager(
+        _ layoutManager: NSLayoutManager, shouldSetLineFragmentRect lineFragmentRect: UnsafeMutablePointer<NSRect>,
+        lineFragmentUsedRect: UnsafeMutablePointer<NSRect>, baselineOffset: UnsafeMutablePointer<CGFloat>,
+        in textContainer: NSTextContainer, forGlyphRange glyphRange: NSRange
+    ) -> Bool {
+        lineFragmentRect.pointee.size.height = lineHeight
+        lineFragmentUsedRect.pointee.size.height = lineHeight
+        baselineOffset.pointee = baseline
+        return true
     }
 
     // MARK: NSTextViewDelegate
