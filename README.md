@@ -16,9 +16,11 @@ macOS 14 以降と Xcode 15.4 以降が必要です。
 ```bash
 git clone https://github.com/rintify/koeda.git
 cd koeda
-./scripts/build-app.sh
+./build.sh
 cp -R dist/Koeda.app /Applications/
 ```
+
+`./zip.sh` を実行すると、Git で共有するファイルだけを `dist/Koeda-source.zip` にまとめます。
 
 ## 操作
 
